@@ -2,11 +2,12 @@ package models
 
 // Operador representa un trabajador registrado en la tabla operadores.
 type Operador struct {
-	ID             int64  `json:"id"`
-	NumeroEmpleado string `json:"numero_empleado"`
-	Nombre         string `json:"nombre"`
-	CentroCosto    string `json:"centro_costo"`
-	CreatedAt      string `json:"created_at"`
+	ID                  int64  `json:"id"`
+	NumeroEmpleado      string `json:"numero_empleado"`
+	Nombre              string `json:"nombre"`
+	CentroCosto         string `json:"centro_costo"`
+	PorcentajeExpertise int    `json:"porcentaje_expertise"`
+	CreatedAt           string `json:"created_at"`
 }
 
 // Maquina representa un equipo de producción (Confection o Vulcanized).
@@ -43,15 +44,17 @@ type AsignacionTurno struct {
 // AsignacionDetalle incluye los datos de catálogos unidos a la asignación.
 type AsignacionDetalle struct {
 	AsignacionTurno
-	OperadorNumero string  `json:"operador_numero"`
-	OperadorNombre string  `json:"operador_nombre"`
-	CentroCosto    string  `json:"centro_costo"`
-	MaquinaNombre  string  `json:"maquina_nombre"`
-	MaquinaProceso string  `json:"maquina_proceso"`
-	ParteCodigo    string  `json:"parte_codigo"`
-	PzHoraEstandar float64 `json:"pz_hora_estandar"`
-	Cavidades      int     `json:"cavidades"`
-	BrandsHora     float64 `json:"brands_hora"`
+	OperadorNumero     string  `json:"operador_numero"`
+	OperadorNombre     string  `json:"operador_nombre"`
+	OperadorExpertise  int     `json:"operador_expertise"`
+	CentroCosto        string  `json:"centro_costo"`
+	MaquinaNombre      string  `json:"maquina_nombre"`
+	MaquinaProceso     string  `json:"maquina_proceso"`
+	ParteCodigo        string  `json:"parte_codigo"`
+	PzHoraEstandar     float64 `json:"pz_hora_estandar"`
+	PzHoraMetaAjustada float64 `json:"pz_hora_meta_ajustada"`
+	Cavidades          int     `json:"cavidades"`
+	BrandsHora         float64 `json:"brands_hora"`
 }
 
 // RegistroProduccion almacena piezas buenas y scrap por bloque horario.

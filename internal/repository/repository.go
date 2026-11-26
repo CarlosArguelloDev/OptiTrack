@@ -3,10 +3,18 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"optitrack/internal/models"
+)
+
+var (
+	// ErrDuplicateRecord indica violación de unicidad (ej. número de empleado, máquina o código duplicado).
+	ErrDuplicateRecord = errors.New("ya existe un registro con ese identificador")
+	// ErrRecordInUse indica que el registro tiene asignaciones históricas y no puede eliminarse.
+	ErrRecordInUse = errors.New("no se puede eliminar porque tiene asignaciones de turno registradas")
 )
 
 // Repository encapsula las operaciones CRUD y consultas agregadas contra SQLite.
@@ -19,15 +27,20 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-// UpsertOperador inserta o actualiza un operador por numero_empleado.
+// UpsertOperador inserta o actualiza un operador por numero_empleado,
+// preservando el porcentaje_expertise si el operador ya existía.
 func (r *Repository) UpsertOperador(ctx context.Context, exec SQLExecutor, op models.Operador) error {
+	exp := op.PorcentajeExpertise
+	if exp < 1 || exp > 100 {
+		exp = 100
+	}
 	const q = `
-INSERT INTO operadores (numero_empleado, nombre, centro_costo)
-VALUES (?, ?, ?)
+INSERT INTO operadores (numero_empleado, nombre, centro_costo, porcentaje_expertise)
+VALUES (?, ?, ?, ?)
 ON CONFLICT(numero_empleado) DO UPDATE SET
 	nombre = excluded.nombre,
 	centro_costo = excluded.centro_costo;`
-	_, err := exec.ExecContext(ctx, q, op.NumeroEmpleado, op.Nombre, op.CentroCosto)
+	_, err := exec.ExecContext(ctx, q, op.NumeroEmpleado, op.Nombre, op.CentroCosto, exp)
 	if err != nil {
 		return fmt.Errorf("upsert operador %s: %w", op.NumeroEmpleado, err)
 	}
@@ -72,8 +85,22 @@ type SQLExecutor interface {
 
 // ListOperadores devuelve todos los operadores ordenados por nombre.
 func (r *Repository) ListOperadores(ctx context.Context) ([]models.Operador, error) {
-	const q = `SELECT id, numero_empleado, nombre, centro_costo, created_at FROM operadores ORDER BY nombre ASC;`
-	rows, err := r.db.QueryContext(ctx, q)
+	return r.SearchOperadores(ctx, "")
+}
+
+// SearchOperadores filtra operadores por número de empleado, nombre o centro de costo.
+func (r *Repository) SearchOperadores(ctx context.Context, q string) ([]models.Operador, error) {
+	const base = `
+SELECT id, numero_empleado, nombre, centro_costo, porcentaje_expertise, created_at
+FROM operadores`
+	var rows *sql.Rows
+	var err error
+	if s := strings.TrimSpace(q); s != "" {
+		like := "%" + s + "%"
+		rows, err = r.db.QueryContext(ctx, base+` WHERE numero_empleado LIKE ? OR nombre LIKE ? OR centro_costo LIKE ? ORDER BY nombre ASC;`, like, like, like)
+	} else {
+		rows, err = r.db.QueryContext(ctx, base+` ORDER BY nombre ASC;`)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("listando operadores: %w", err)
 	}
@@ -82,7 +109,7 @@ func (r *Repository) ListOperadores(ctx context.Context) ([]models.Operador, err
 	var out []models.Operador
 	for rows.Next() {
 		var o models.Operador
-		if err := rows.Scan(&o.ID, &o.NumeroEmpleado, &o.Nombre, &o.CentroCosto, &o.CreatedAt); err != nil {
+		if err := rows.Scan(&o.ID, &o.NumeroEmpleado, &o.Nombre, &o.CentroCosto, &o.PorcentajeExpertise, &o.CreatedAt); err != nil {
 			return nil, fmt.Errorf("escaneando operador: %w", err)
 		}
 		out = append(out, o)
@@ -90,10 +117,42 @@ func (r *Repository) ListOperadores(ctx context.Context) ([]models.Operador, err
 	return out, rows.Err()
 }
 
+// CreateOperador crea un nuevo operador.
+func (r *Repository) CreateOperador(ctx context.Context, op models.Operador) error {
+	const q = `INSERT INTO operadores (numero_empleado, nombre, centro_costo, porcentaje_expertise) VALUES (?, ?, ?, ?);`
+	_, err := r.db.ExecContext(ctx, q, op.NumeroEmpleado, op.Nombre, op.CentroCosto, op.PorcentajeExpertise)
+	return translateSQLiteErr(err, "creando operador")
+}
+
+// UpdateOperador actualiza un operador existente.
+func (r *Repository) UpdateOperador(ctx context.Context, op models.Operador) error {
+	const q = `UPDATE operadores SET numero_empleado = ?, nombre = ?, centro_costo = ?, porcentaje_expertise = ? WHERE id = ?;`
+	_, err := r.db.ExecContext(ctx, q, op.NumeroEmpleado, op.Nombre, op.CentroCosto, op.PorcentajeExpertise, op.ID)
+	return translateSQLiteErr(err, "actualizando operador")
+}
+
+// DeleteOperador elimina un operador por ID.
+func (r *Repository) DeleteOperador(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM operadores WHERE id = ?;`, id)
+	return translateSQLiteErr(err, "eliminando operador")
+}
+
 // ListMaquinas devuelve todas las máquinas ordenadas por proceso y nombre.
 func (r *Repository) ListMaquinas(ctx context.Context) ([]models.Maquina, error) {
-	const q = `SELECT id, nombre, proceso, created_at FROM maquinas ORDER BY proceso ASC, nombre ASC;`
-	rows, err := r.db.QueryContext(ctx, q)
+	return r.SearchMaquinas(ctx, "")
+}
+
+// SearchMaquinas filtra máquinas por nombre o proceso.
+func (r *Repository) SearchMaquinas(ctx context.Context, q string) ([]models.Maquina, error) {
+	const base = `SELECT id, nombre, proceso, created_at FROM maquinas`
+	var rows *sql.Rows
+	var err error
+	if s := strings.TrimSpace(q); s != "" {
+		like := "%" + s + "%"
+		rows, err = r.db.QueryContext(ctx, base+` WHERE nombre LIKE ? OR proceso LIKE ? ORDER BY proceso ASC, nombre ASC;`, like, like)
+	} else {
+		rows, err = r.db.QueryContext(ctx, base+` ORDER BY proceso ASC, nombre ASC;`)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("listando maquinas: %w", err)
 	}
@@ -110,10 +169,40 @@ func (r *Repository) ListMaquinas(ctx context.Context) ([]models.Maquina, error)
 	return out, rows.Err()
 }
 
+// CreateMaquina crea una nueva máquina.
+func (r *Repository) CreateMaquina(ctx context.Context, m models.Maquina) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO maquinas (nombre, proceso) VALUES (?, ?);`, m.Nombre, m.Proceso)
+	return translateSQLiteErr(err, "creando máquina")
+}
+
+// UpdateMaquina actualiza una máquina existente.
+func (r *Repository) UpdateMaquina(ctx context.Context, m models.Maquina) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE maquinas SET nombre = ?, proceso = ? WHERE id = ?;`, m.Nombre, m.Proceso, m.ID)
+	return translateSQLiteErr(err, "actualizando máquina")
+}
+
+// DeleteMaquina elimina una máquina por ID.
+func (r *Repository) DeleteMaquina(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM maquinas WHERE id = ?;`, id)
+	return translateSQLiteErr(err, "eliminando máquina")
+}
+
 // ListNumerosParte devuelve todos los números de parte ordenados por código.
 func (r *Repository) ListNumerosParte(ctx context.Context) ([]models.NumeroParte, error) {
-	const q = `SELECT id, codigo, proceso, pz_hora_estandar, cavidades, brands_hora, created_at FROM numeros_parte ORDER BY codigo ASC;`
-	rows, err := r.db.QueryContext(ctx, q)
+	return r.SearchNumerosParte(ctx, "")
+}
+
+// SearchNumerosParte filtra números de parte por código o proceso.
+func (r *Repository) SearchNumerosParte(ctx context.Context, q string) ([]models.NumeroParte, error) {
+	const base = `SELECT id, codigo, proceso, pz_hora_estandar, cavidades, brands_hora, created_at FROM numeros_parte`
+	var rows *sql.Rows
+	var err error
+	if s := strings.TrimSpace(q); s != "" {
+		like := "%" + s + "%"
+		rows, err = r.db.QueryContext(ctx, base+` WHERE codigo LIKE ? OR proceso LIKE ? ORDER BY codigo ASC;`, like, like)
+	} else {
+		rows, err = r.db.QueryContext(ctx, base+` ORDER BY codigo ASC;`)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("listando numeros_parte: %w", err)
 	}
@@ -128,6 +217,41 @@ func (r *Repository) ListNumerosParte(ctx context.Context) ([]models.NumeroParte
 		out = append(out, np)
 	}
 	return out, rows.Err()
+}
+
+// CreateNumeroParte crea un nuevo número de parte.
+func (r *Repository) CreateNumeroParte(ctx context.Context, np models.NumeroParte) error {
+	const q = `INSERT INTO numeros_parte (codigo, proceso, pz_hora_estandar, cavidades, brands_hora) VALUES (?, ?, ?, ?, ?);`
+	_, err := r.db.ExecContext(ctx, q, np.Codigo, np.Proceso, np.PzHoraEstandar, np.Cavidades, np.BrandsHora)
+	return translateSQLiteErr(err, "creando número de parte")
+}
+
+// UpdateNumeroParte actualiza un número de parte existente.
+func (r *Repository) UpdateNumeroParte(ctx context.Context, np models.NumeroParte) error {
+	const q = `UPDATE numeros_parte SET codigo = ?, proceso = ?, pz_hora_estandar = ?, cavidades = ?, brands_hora = ? WHERE id = ?;`
+	_, err := r.db.ExecContext(ctx, q, np.Codigo, np.Proceso, np.PzHoraEstandar, np.Cavidades, np.BrandsHora, np.ID)
+	return translateSQLiteErr(err, "actualizando número de parte")
+}
+
+// DeleteNumeroParte elimina un número de parte por ID.
+func (r *Repository) DeleteNumeroParte(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM numeros_parte WHERE id = ?;`, id)
+	return translateSQLiteErr(err, "eliminando número de parte")
+}
+
+func translateSQLiteErr(err error, action string) error {
+	if err == nil {
+		return nil
+	}
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "UNIQUE constraint failed"):
+		return ErrDuplicateRecord
+	case strings.Contains(msg, "FOREIGN KEY constraint failed"):
+		return ErrRecordInUse
+	default:
+		return fmt.Errorf("%s: %w", action, err)
+	}
 }
 
 // CreateAsignacion registra una asignación de turno (o actualiza parte/supervisor si ya existe).
@@ -152,7 +276,7 @@ func (r *Repository) GetAsignacionesConDetalles(ctx context.Context, fecha, turn
 	const q = `
 SELECT
 	a.id, a.fecha, a.turno, a.supervisor, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
-	o.numero_empleado, o.nombre, o.centro_costo,
+	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.centro_costo,
 	m.nombre, m.proceso,
 	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
 FROM asignaciones_turno a
@@ -172,7 +296,7 @@ ORDER BY m.proceso ASC, m.nombre ASC, o.nombre ASC;`
 		var d models.AsignacionDetalle
 		if err := rows.Scan(
 			&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
-			&d.OperadorNumero, &d.OperadorNombre, &d.CentroCosto,
+			&d.OperadorNumero, &d.OperadorNombre, &d.OperadorExpertise, &d.CentroCosto,
 			&d.MaquinaNombre, &d.MaquinaProceso,
 			&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,
 		); err != nil {
@@ -295,7 +419,7 @@ func (r *Repository) GetAsignacionPorID(ctx context.Context, id int64) (models.A
 	const q = `
 SELECT
 	a.id, a.fecha, a.turno, a.supervisor, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
-	o.numero_empleado, o.nombre, o.centro_costo,
+	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.centro_costo,
 	m.nombre, m.proceso,
 	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
 FROM asignaciones_turno a
@@ -306,7 +430,7 @@ WHERE a.id = ?;`
 	var d models.AsignacionDetalle
 	err := r.db.QueryRowContext(ctx, q, id).Scan(
 		&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
-		&d.OperadorNumero, &d.OperadorNombre, &d.CentroCosto,
+		&d.OperadorNumero, &d.OperadorNombre, &d.OperadorExpertise, &d.CentroCosto,
 		&d.MaquinaNombre, &d.MaquinaProceso,
 		&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,
 	)

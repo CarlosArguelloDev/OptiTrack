@@ -33,10 +33,43 @@ func Open(dbPath string) (*sql.DB, error) {
 	return conn, nil
 }
 
-// Migrate ejecuta el DDL embebido para garantizar que todas las tablas e índices existan.
+// Migrate ejecuta el DDL embebido para garantizar que todas las tablas e índices existan,
+// y aplica migraciones incrementales sobre bases de datos existentes.
 func Migrate(conn *sql.DB) error {
 	if _, err := conn.Exec(db.SchemaSQL); err != nil {
 		return fmt.Errorf("aplicando migración schema.sql: %w", err)
 	}
+	hasExpertise, err := columnExists(conn, "operadores", "porcentaje_expertise")
+	if err != nil {
+		return fmt.Errorf("verificando columna porcentaje_expertise: %w", err)
+	}
+	if !hasExpertise {
+		const alter = `ALTER TABLE operadores ADD COLUMN porcentaje_expertise INTEGER NOT NULL DEFAULT 100 CHECK (porcentaje_expertise >= 1 AND porcentaje_expertise <= 100);`
+		if _, err := conn.Exec(alter); err != nil {
+			return fmt.Errorf("agregando columna porcentaje_expertise: %w", err)
+		}
+	}
 	return nil
+}
+
+func columnExists(conn *sql.DB, tableName, columnName string) (bool, error) {
+	rows, err := conn.Query(fmt.Sprintf("PRAGMA table_info(%s);", tableName))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return false, err
+		}
+		if name == columnName {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }

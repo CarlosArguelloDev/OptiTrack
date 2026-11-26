@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS operadores (
     numero_empleado TEXT NOT NULL UNIQUE,
     nombre TEXT NOT NULL,
     centro_costo TEXT NOT NULL DEFAULT '',
+    porcentaje_expertise INTEGER NOT NULL DEFAULT 100 CHECK (porcentaje_expertise >= 1 AND porcentaje_expertise <= 100),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
