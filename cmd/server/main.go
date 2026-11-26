@@ -1,0 +1,57 @@
+package main
+
+import (
+	"flag"
+	"log"
+	"net/http"
+	"time"
+
+	"optitrack/internal/database"
+	"optitrack/internal/handlers"
+	"optitrack/internal/repository"
+	"optitrack/web"
+)
+
+func main() {
+	addr := flag.String("addr", ":8080", "Dirección HTTP de escucha")
+	dbPath := flag.String("db", "./optitrack.db", "Ruta a la base de datos SQLite")
+	flag.Parse()
+
+	conn, err := database.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("error abriendo SQLite: %v", err)
+	}
+	defer conn.Close()
+
+	if err := database.Migrate(conn); err != nil {
+		log.Fatalf("error aplicando migraciones: %v", err)
+	}
+
+	repo := repository.New(conn)
+	dash, err := handlers.NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		log.Fatalf("error cargando plantillas: %v", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", dash.ServeDashboard)
+	mux.HandleFunc("POST /asignaciones", dash.CreateAsignacion)
+	mux.HandleFunc("POST /registros/produccion", dash.UpsertProduccion)
+	mux.HandleFunc("POST /registros/paros", dash.CreateParo)
+	mux.HandleFunc("DELETE /registros/paros/{id}", dash.DeleteParo)
+	mux.HandleFunc("GET /celda/editar", dash.GetCeldaModal)
+
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	log.Printf("OptiTrack escuchando en http://localhost%s (BD: %s)", *addr, *dbPath)
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatalf("error del servidor HTTP: %v", err)
+	}
+}

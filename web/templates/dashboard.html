@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-zinc-50 antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OptiTrack — Control de Piso OEE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+  <style>
+    .htmx-indicator { opacity: 0; transition: opacity 150ms ease-in; }
+    .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
+  </style>
+</head>
+<body class="h-full text-zinc-900">
+  <div class="min-h-full flex flex-col">
+    <!-- Topbar -->
+    <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur">
+      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="h-7 w-7 rounded-md bg-zinc-900 text-white flex items-center justify-center font-semibold text-xs tracking-tight">OT</div>
+          <div>
+            <h1 class="text-sm font-semibold tracking-tight text-zinc-900 leading-none">OptiTrack OEE</h1>
+            <p class="text-[11px] text-zinc-500 mt-0.5">Control granular por hora y media hora</p>
+          </div>
+        </div>
+
+        <!-- Filtros HTMX -->
+        <form id="filtros-form"
+              hx-get="/"
+              hx-target="#matrix-container"
+              hx-swap="innerHTML"
+              hx-trigger="change"
+              hx-push-url="true"
+              class="flex flex-wrap items-center gap-2">
+          <input type="date" name="fecha" value="{{.Fecha}}"
+                 class="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none" />
+
+          <select name="turno"
+                  class="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none">
+            <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06-14)</option>
+            <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14-22)</option>
+            <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22-06)</option>
+          </select>
+
+          <select name="granularidad"
+                  class="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none">
+            <option value="60m" {{if eq .Granularidad "60m"}}selected{{end}}>Bloques 1 hr</option>
+            <option value="30m" {{if eq .Granularidad "30m"}}selected{{end}}>Bloques 30 min</option>
+          </select>
+
+          <span class="htmx-indicator text-xs text-zinc-400 px-1">Actualizando…</span>
+        </form>
+
+        <button type="button"
+                onclick="document.getElementById('modal-asignacion').classList.remove('hidden')"
+                class="h-8 inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 transition-colors cursor-pointer">
+          <span>+ Asignación</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 space-y-5">
+      <div id="matrix-container">
+        {{template "matrix.html" .}}
+      </div>
+    </main>
+  </div>
+
+  <!-- Contenedor modal dinámico para captura de celda -->
+  <div id="modal-container"></div>
+
+  <!-- Modal estático para nueva asignación -->
+  {{template "asignacion_modal.html" .}}
+</body>
+</html>
