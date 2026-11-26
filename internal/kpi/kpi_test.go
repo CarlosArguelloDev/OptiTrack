@@ -9,6 +9,24 @@ func almostEqual(a, b, tol float64) bool {
 	return math.Abs(a-b) <= tol
 }
 
+func TestMetaAjustadaPorExpertise(t *testing.T) {
+	if got := MetaAjustadaPorExpertise(36, 100); !almostEqual(got, 36, 1e-6) {
+		t.Fatalf("100%% expertise = %v, esperado 36", got)
+	}
+	if got := MetaAjustadaPorExpertise(36, 50); !almostEqual(got, 18, 1e-6) {
+		t.Fatalf("50%% expertise = %v, esperado 18", got)
+	}
+	if got := MetaAjustadaPorExpertise(100, 1); !almostEqual(got, 1, 1e-6) {
+		t.Fatalf("1%% expertise = %v, esperado 1", got)
+	}
+	if got := MetaAjustadaPorExpertise(36, 0); !almostEqual(got, 36, 1e-6) {
+		t.Fatalf("0%% fuera de rango = %v, esperado fallback 36", got)
+	}
+	if got := MetaAjustadaPorExpertise(36, 150); !almostEqual(got, 36, 1e-6) {
+		t.Fatalf("150%% fuera de rango = %v, esperado fallback 36", got)
+	}
+}
+
 func TestCalcularBrands(t *testing.T) {
 	// Caso real de Confe y Vulk R3: 101 pzOK / 23 cavidades = 4.391304...
 	got := CalcularBrands(101, 23)

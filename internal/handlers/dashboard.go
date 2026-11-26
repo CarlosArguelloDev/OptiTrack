@@ -181,6 +181,7 @@ func (h *DashboardHandler) GetCeldaModal(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Asignación no encontrada: "+err.Error(), http.StatusNotFound)
 		return
 	}
+	asig.PzHoraMetaAjustada = kpi.MetaAjustadaPorExpertise(asig.PzHoraEstandar, asig.OperadorExpertise)
 
 	prodMap, err := h.repo.GetProduccionPorAsignaciones(r.Context(), []int64{asigID})
 	if err != nil {
@@ -260,6 +261,7 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, fecha, turno,
 	var filasConDatos int
 
 	for _, asig := range asignaciones {
+		asig.PzHoraMetaAjustada = kpi.MetaAjustadaPorExpertise(asig.PzHoraEstandar, asig.OperadorExpertise)
 		fila := models.FilaMatriz{
 			Asignacion: asig,
 			Celdas:     make([]models.CeldaBloque, 0, len(bloques)),
@@ -284,8 +286,8 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, fecha, turno,
 		}
 
 		if filaTieneDatos && horasConDatos > 0 {
-			fila.ProductividadTurno = kpi.CalcularProductividadNeta(fila.TotalPzOK, asig.PzHoraEstandar, horasConDatos, fila.TotalMinParoJust)
-			fila.OEETurno = kpi.CalcularOEE(fila.TotalPzOK, fila.TotalScrap, asig.PzHoraEstandar, horasConDatos, fila.TotalMinParoTotal, fila.TotalMinParoJust)
+			fila.ProductividadTurno = kpi.CalcularProductividadNeta(fila.TotalPzOK, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoJust)
+			fila.OEETurno = kpi.CalcularOEE(fila.TotalPzOK, fila.TotalScrap, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoTotal, fila.TotalMinParoJust)
 			fila.SemaforoTurno = kpi.Semaforo(fila.ProductividadTurno, true)
 			sumProdGlobal += fila.ProductividadTurno
 			sumOEEGlobal += fila.OEETurno
@@ -365,9 +367,10 @@ func calcularCelda(
 	celda.SinDatos = !tieneDatos
 
 	durHoras, err := kpi.DuracionBloqueHoras(bloque)
+	metaEfectiva := kpi.MetaAjustadaPorExpertise(asig.PzHoraEstandar, asig.OperadorExpertise)
 	if err == nil && tieneDatos {
-		celda.ProductividadNeta = kpi.CalcularProductividadNeta(celda.PzOK, asig.PzHoraEstandar, durHoras, celda.MinutosParoJustificado)
-		celda.OEE = kpi.CalcularOEE(celda.PzOK, celda.PzScrap, asig.PzHoraEstandar, durHoras, celda.MinutosParoTotal, celda.MinutosParoJustificado)
+		celda.ProductividadNeta = kpi.CalcularProductividadNeta(celda.PzOK, metaEfectiva, durHoras, celda.MinutosParoJustificado)
+		celda.OEE = kpi.CalcularOEE(celda.PzOK, celda.PzScrap, metaEfectiva, durHoras, celda.MinutosParoTotal, celda.MinutosParoJustificado)
 	}
 	celda.Semaforo = kpi.Semaforo(celda.ProductividadNeta, tieneDatos)
 	return celda

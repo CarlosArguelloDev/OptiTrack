@@ -55,6 +55,17 @@ func EsParoJustificado(categoria string) bool {
 	return true
 }
 
+// MetaAjustadaPorExpertise escala la meta estándar según el porcentaje de expertise (1..100%).
+func MetaAjustadaPorExpertise(pzHoraEstandar float64, porcentajeExpertise int) float64 {
+	if pzHoraEstandar <= 0 {
+		return 0
+	}
+	if porcentajeExpertise < 1 || porcentajeExpertise > 100 {
+		porcentajeExpertise = 100
+	}
+	return pzHoraEstandar * (float64(porcentajeExpertise) / 100.0)
+}
+
 // CalcularBrands calcula Brands = Piezas OK / Cavidades, evitando división por cero.
 func CalcularBrands(pzOK int, cavidades int) float64 {
 	if pzOK <= 0 || cavidades <= 0 {
