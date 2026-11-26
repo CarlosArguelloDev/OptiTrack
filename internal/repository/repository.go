@@ -1,0 +1,327 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"optitrack/internal/models"
+)
+
+// Repository encapsula las operaciones CRUD y consultas agregadas contra SQLite.
+type Repository struct {
+	db *sql.DB
+}
+
+// New crea un nuevo Repository.
+func New(db *sql.DB) *Repository {
+	return &Repository{db: db}
+}
+
+// UpsertOperador inserta o actualiza un operador por numero_empleado.
+func (r *Repository) UpsertOperador(ctx context.Context, exec SQLExecutor, op models.Operador) error {
+	const q = `
+INSERT INTO operadores (numero_empleado, nombre, centro_costo)
+VALUES (?, ?, ?)
+ON CONFLICT(numero_empleado) DO UPDATE SET
+	nombre = excluded.nombre,
+	centro_costo = excluded.centro_costo;`
+	_, err := exec.ExecContext(ctx, q, op.NumeroEmpleado, op.Nombre, op.CentroCosto)
+	if err != nil {
+		return fmt.Errorf("upsert operador %s: %w", op.NumeroEmpleado, err)
+	}
+	return nil
+}
+
+// UpsertMaquina inserta o actualiza una máquina por nombre.
+func (r *Repository) UpsertMaquina(ctx context.Context, exec SQLExecutor, m models.Maquina) error {
+	const q = `
+INSERT INTO maquinas (nombre, proceso)
+VALUES (?, ?)
+ON CONFLICT(nombre) DO UPDATE SET
+	proceso = excluded.proceso;`
+	_, err := exec.ExecContext(ctx, q, m.Nombre, m.Proceso)
+	if err != nil {
+		return fmt.Errorf("upsert maquina %s: %w", m.Nombre, err)
+	}
+	return nil
+}
+
+// UpsertNumeroParte inserta o actualiza un número de parte por código.
+func (r *Repository) UpsertNumeroParte(ctx context.Context, exec SQLExecutor, np models.NumeroParte) error {
+	const q = `
+INSERT INTO numeros_parte (codigo, proceso, pz_hora_estandar, cavidades, brands_hora)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(codigo) DO UPDATE SET
+	proceso = excluded.proceso,
+	pz_hora_estandar = excluded.pz_hora_estandar,
+	cavidades = excluded.cavidades,
+	brands_hora = excluded.brands_hora;`
+	_, err := exec.ExecContext(ctx, q, np.Codigo, np.Proceso, np.PzHoraEstandar, np.Cavidades, np.BrandsHora)
+	if err != nil {
+		return fmt.Errorf("upsert numero_parte %s: %w", np.Codigo, err)
+	}
+	return nil
+}
+
+// SQLExecutor permite usar *sql.DB o *sql.Tx indistintamente.
+type SQLExecutor interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// ListOperadores devuelve todos los operadores ordenados por nombre.
+func (r *Repository) ListOperadores(ctx context.Context) ([]models.Operador, error) {
+	const q = `SELECT id, numero_empleado, nombre, centro_costo, created_at FROM operadores ORDER BY nombre ASC;`
+	rows, err := r.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("listando operadores: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.Operador
+	for rows.Next() {
+		var o models.Operador
+		if err := rows.Scan(&o.ID, &o.NumeroEmpleado, &o.Nombre, &o.CentroCosto, &o.CreatedAt); err != nil {
+			return nil, fmt.Errorf("escaneando operador: %w", err)
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// ListMaquinas devuelve todas las máquinas ordenadas por proceso y nombre.
+func (r *Repository) ListMaquinas(ctx context.Context) ([]models.Maquina, error) {
+	const q = `SELECT id, nombre, proceso, created_at FROM maquinas ORDER BY proceso ASC, nombre ASC;`
+	rows, err := r.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("listando maquinas: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.Maquina
+	for rows.Next() {
+		var m models.Maquina
+		if err := rows.Scan(&m.ID, &m.Nombre, &m.Proceso, &m.CreatedAt); err != nil {
+			return nil, fmt.Errorf("escaneando maquina: %w", err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// ListNumerosParte devuelve todos los números de parte ordenados por código.
+func (r *Repository) ListNumerosParte(ctx context.Context) ([]models.NumeroParte, error) {
+	const q = `SELECT id, codigo, proceso, pz_hora_estandar, cavidades, brands_hora, created_at FROM numeros_parte ORDER BY codigo ASC;`
+	rows, err := r.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("listando numeros_parte: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.NumeroParte
+	for rows.Next() {
+		var np models.NumeroParte
+		if err := rows.Scan(&np.ID, &np.Codigo, &np.Proceso, &np.PzHoraEstandar, &np.Cavidades, &np.BrandsHora, &np.CreatedAt); err != nil {
+			return nil, fmt.Errorf("escaneando numero_parte: %w", err)
+		}
+		out = append(out, np)
+	}
+	return out, rows.Err()
+}
+
+// CreateAsignacion registra una asignación de turno (o actualiza parte/supervisor si ya existe).
+func (r *Repository) CreateAsignacion(ctx context.Context, a models.AsignacionTurno) (int64, error) {
+	const q = `
+INSERT INTO asignaciones_turno (fecha, turno, supervisor, operador_id, maquina_id, numero_parte_id)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(fecha, turno, maquina_id, operador_id) DO UPDATE SET
+	supervisor = excluded.supervisor,
+	numero_parte_id = excluded.numero_parte_id
+RETURNING id;`
+	var id int64
+	err := r.db.QueryRowContext(ctx, q, a.Fecha, a.Turno, a.Supervisor, a.OperadorID, a.MaquinaID, a.NumeroParteID).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("creando asignacion: %w", err)
+	}
+	return id, nil
+}
+
+// GetAsignacionesConDetalles obtiene todas las asignaciones de una fecha y turno con sus catálogos.
+func (r *Repository) GetAsignacionesConDetalles(ctx context.Context, fecha, turno string) ([]models.AsignacionDetalle, error) {
+	const q = `
+SELECT
+	a.id, a.fecha, a.turno, a.supervisor, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
+	o.numero_empleado, o.nombre, o.centro_costo,
+	m.nombre, m.proceso,
+	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
+FROM asignaciones_turno a
+JOIN operadores o ON o.id = a.operador_id
+JOIN maquinas m ON m.id = a.maquina_id
+JOIN numeros_parte np ON np.id = a.numero_parte_id
+WHERE a.fecha = ? AND a.turno = ?
+ORDER BY m.proceso ASC, m.nombre ASC, o.nombre ASC;`
+	rows, err := r.db.QueryContext(ctx, q, fecha, turno)
+	if err != nil {
+		return nil, fmt.Errorf("consultando asignaciones (%s, %s): %w", fecha, turno, err)
+	}
+	defer rows.Close()
+
+	var out []models.AsignacionDetalle
+	for rows.Next() {
+		var d models.AsignacionDetalle
+		if err := rows.Scan(
+			&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
+			&d.OperadorNumero, &d.OperadorNombre, &d.CentroCosto,
+			&d.MaquinaNombre, &d.MaquinaProceso,
+			&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,
+		); err != nil {
+			return nil, fmt.Errorf("escaneando asignacion detalle: %w", err)
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// GetProduccionPorAsignaciones carga los registros de producción para un conjunto de asignaciones (evita N+1).
+func (r *Repository) GetProduccionPorAsignaciones(ctx context.Context, asignacionIDs []int64) (map[int64]map[string]models.RegistroProduccion, error) {
+	res := make(map[int64]map[string]models.RegistroProduccion)
+	if len(asignacionIDs) == 0 {
+		return res, nil
+	}
+	placeholders, args := inPlaceholders(asignacionIDs)
+	q := fmt.Sprintf(`
+SELECT id, asignacion_id, bloque_horario, pz_ok, pz_scrap, updated_at
+FROM registros_produccion
+WHERE asignacion_id IN (%s);`, placeholders)
+
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("consultando registros_produccion: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var rp models.RegistroProduccion
+		if err := rows.Scan(&rp.ID, &rp.AsignacionID, &rp.BloqueHorario, &rp.PzOK, &rp.PzScrap, &rp.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("escaneando registro_produccion: %w", err)
+		}
+		if res[rp.AsignacionID] == nil {
+			res[rp.AsignacionID] = make(map[string]models.RegistroProduccion)
+		}
+		res[rp.AsignacionID][rp.BloqueHorario] = rp
+	}
+	return res, rows.Err()
+}
+
+// GetParosPorAsignaciones carga los paros para un conjunto de asignaciones (evita N+1).
+func (r *Repository) GetParosPorAsignaciones(ctx context.Context, asignacionIDs []int64) (map[int64]map[string][]models.RegistroParo, error) {
+	res := make(map[int64]map[string][]models.RegistroParo)
+	if len(asignacionIDs) == 0 {
+		return res, nil
+	}
+	placeholders, args := inPlaceholders(asignacionIDs)
+	q := fmt.Sprintf(`
+SELECT id, asignacion_id, bloque_horario, categoria_paro, es_justificado, minutos, comentarios, created_at
+FROM registros_paros
+WHERE asignacion_id IN (%s)
+ORDER BY id ASC;`, placeholders)
+
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("consultando registros_paros: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var p models.RegistroParo
+		var justInt int
+		if err := rows.Scan(&p.ID, &p.AsignacionID, &p.BloqueHorario, &p.CategoriaParo, &justInt, &p.Minutos, &p.Comentarios, &p.CreatedAt); err != nil {
+			return nil, fmt.Errorf("escaneando registro_paro: %w", err)
+		}
+		p.EsJustificado = justInt == 1
+		if res[p.AsignacionID] == nil {
+			res[p.AsignacionID] = make(map[string][]models.RegistroParo)
+		}
+		res[p.AsignacionID][p.BloqueHorario] = append(res[p.AsignacionID][p.BloqueHorario], p)
+	}
+	return res, rows.Err()
+}
+
+// UpsertRegistroProduccion guarda o actualiza piezas OK y scrap de un bloque horario.
+func (r *Repository) UpsertRegistroProduccion(ctx context.Context, reg models.RegistroProduccion) error {
+	const q = `
+INSERT INTO registros_produccion (asignacion_id, bloque_horario, pz_ok, pz_scrap, updated_at)
+VALUES (?, ?, ?, ?, datetime('now'))
+ON CONFLICT(asignacion_id, bloque_horario) DO UPDATE SET
+	pz_ok = excluded.pz_ok,
+	pz_scrap = excluded.pz_scrap,
+	updated_at = datetime('now');`
+	_, err := r.db.ExecContext(ctx, q, reg.AsignacionID, reg.BloqueHorario, reg.PzOK, reg.PzScrap)
+	if err != nil {
+		return fmt.Errorf("upsert registro_produccion (asig=%d, bloque=%s): %w", reg.AsignacionID, reg.BloqueHorario, err)
+	}
+	return nil
+}
+
+// InsertRegistroParo inserta un evento de paro en un bloque horario.
+func (r *Repository) InsertRegistroParo(ctx context.Context, paro models.RegistroParo) error {
+	justInt := 0
+	if paro.EsJustificado {
+		justInt = 1
+	}
+	const q = `
+INSERT INTO registros_paros (asignacion_id, bloque_horario, categoria_paro, es_justificado, minutos, comentarios)
+VALUES (?, ?, ?, ?, ?, ?);`
+	_, err := r.db.ExecContext(ctx, q, paro.AsignacionID, paro.BloqueHorario, paro.CategoriaParo, justInt, paro.Minutos, paro.Comentarios)
+	if err != nil {
+		return fmt.Errorf("insert registro_paro (asig=%d, bloque=%s): %w", paro.AsignacionID, paro.BloqueHorario, err)
+	}
+	return nil
+}
+
+// DeleteRegistroParo elimina un paro por ID.
+func (r *Repository) DeleteRegistroParo(ctx context.Context, id int64) error {
+	const q = `DELETE FROM registros_paros WHERE id = ?;`
+	_, err := r.db.ExecContext(ctx, q, id)
+	if err != nil {
+		return fmt.Errorf("eliminando registro_paro %d: %w", id, err)
+	}
+	return nil
+}
+
+// GetAsignacionPorID obtiene una asignación específica con sus detalles.
+func (r *Repository) GetAsignacionPorID(ctx context.Context, id int64) (models.AsignacionDetalle, error) {
+	const q = `
+SELECT
+	a.id, a.fecha, a.turno, a.supervisor, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
+	o.numero_empleado, o.nombre, o.centro_costo,
+	m.nombre, m.proceso,
+	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
+FROM asignaciones_turno a
+JOIN operadores o ON o.id = a.operador_id
+JOIN maquinas m ON m.id = a.maquina_id
+JOIN numeros_parte np ON np.id = a.numero_parte_id
+WHERE a.id = ?;`
+	var d models.AsignacionDetalle
+	err := r.db.QueryRowContext(ctx, q, id).Scan(
+		&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
+		&d.OperadorNumero, &d.OperadorNombre, &d.CentroCosto,
+		&d.MaquinaNombre, &d.MaquinaProceso,
+		&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,
+	)
+	if err != nil {
+		return d, fmt.Errorf("consultando asignacion %d: %w", id, err)
+	}
+	return d, nil
+}
+
+func inPlaceholders(ids []int64) (string, []any) {
+	ph := make([]string, len(ids))
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		ph[i] = "?"
+		args[i] = id
+	}
+	return strings.Join(ph, ","), args
+}
