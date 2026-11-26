@@ -1,0 +1,210 @@
+package kpi
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+
+	"optitrack/internal/models"
+)
+
+// CategoriasParo contiene las 13 categorías exactas de la hoja 'Confe y Vulk' (cols W..AI).
+var CategoriasParo = []models.CategoriaParoOption{
+	{Nombre: "Falta de materiales", EsJustificado: true},
+	{Nombre: "Planeacion (Falta de brands)", EsJustificado: true},
+	{Nombre: "Ausentismo", EsJustificado: true},
+	{Nombre: "PE Procesos (pruebas)", EsJustificado: true},
+	{Nombre: "Calidad", EsJustificado: true},
+	{Nombre: "Capacitacion", EsJustificado: true},
+	{Nombre: "Arranque y limpieza", EsJustificado: true},
+	{Nombre: "Cambio de materiales, temperaturas, etc", EsJustificado: true},
+	{Nombre: "Revulcanizado", EsJustificado: true},
+	{Nombre: "Junta/ Feed back", EsJustificado: true},
+	{Nombre: "Otros", EsJustificado: true},
+	{Nombre: "Mantenimiento", EsJustificado: false},
+	{Nombre: "Ajuste de maquina (Ajustador Mantto)", EsJustificado: false},
+}
+
+// SupervisoresCatalogo lista los supervisores base identificados en 'RATE CV'.
+var SupervisoresCatalogo = []string{
+	"Armando",
+	"Jacobo",
+	"Manuel",
+	"Móises",
+	"Omar",
+	"Ricardo",
+	"Serna",
+	"Gemma y Miguel",
+	"Isaac y Eduardo",
+	"Michelle/Emmanuel",
+}
+
+// EsParoJustificado indica si una categoría de paro descuenta tiempo de la meta neta.
+func EsParoJustificado(categoria string) bool {
+	norm := strings.TrimSpace(strings.ToLower(categoria))
+	for _, cat := range CategoriasParo {
+		if strings.ToLower(cat.Nombre) == norm {
+			return cat.EsJustificado
+		}
+	}
+	// Por defecto, mantenimiento/ajuste no son justificados si vienen con variante de texto.
+	if strings.Contains(norm, "mantenimiento") || strings.Contains(norm, "ajustador") {
+		return false
+	}
+	return true
+}
+
+// CalcularBrands calcula Brands = Piezas OK / Cavidades, evitando división por cero.
+func CalcularBrands(pzOK int, cavidades int) float64 {
+	if pzOK <= 0 || cavidades <= 0 {
+		return 0
+	}
+	return float64(pzOK) / float64(cavidades)
+}
+
+// CalcularProductividadNeta calcula:
+// Piezas OK / (Pz_hora_estandar * (horas_del_bloque - horas_paro_justificado)).
+// Devuelve 0 de forma segura cuando la meta neta es <= 0 (evita #REF! / #DIV/0! / NaN).
+func CalcularProductividadNeta(pzOK int, pzHoraEstandar float64, horasBloque float64, minutosParoJustificado int) float64 {
+	if pzOK <= 0 || pzHoraEstandar <= 0 || horasBloque <= 0 {
+		return 0
+	}
+	horasParo := float64(minutosParoJustificado) / 60.0
+	if horasParo < 0 {
+		horasParo = 0
+	}
+	horasNetas := horasBloque - horasParo
+	if horasNetas <= 0 {
+		return 0
+	}
+	metaNeta := pzHoraEstandar * horasNetas
+	if metaNeta <= 0 {
+		return 0
+	}
+	val := float64(pzOK) / metaNeta
+	if math.IsNaN(val) || math.IsInf(val, 0) {
+		return 0
+	}
+	return val
+}
+
+// CalcularOEE calcula Disponibilidad * Rendimiento * Calidad de forma segura.
+func CalcularOEE(pzOK, pzScrap int, pzHoraEstandar, horasBloque float64, minutosParoTotal, minutosParoJustificado int) float64 {
+	if horasBloque <= 0 || pzOK <= 0 {
+		return 0
+	}
+	horasParoTot := float64(minutosParoTotal) / 60.0
+	if horasParoTot < 0 {
+		horasParoTot = 0
+	}
+	disponibilidad := (horasBloque - horasParoTot) / horasBloque
+	if disponibilidad < 0 {
+		disponibilidad = 0
+	}
+	if disponibilidad > 1 {
+		disponibilidad = 1
+	}
+
+	rendimiento := CalcularProductividadNeta(pzOK, pzHoraEstandar, horasBloque, minutosParoJustificado)
+	if rendimiento <= 0 {
+		return 0
+	}
+	if rendimiento > 1.5 {
+		rendimiento = 1.5
+	}
+
+	totalPiezas := pzOK + pzScrap
+	if totalPiezas <= 0 {
+		return 0
+	}
+	calidad := float64(pzOK) / float64(totalPiezas)
+
+	oee := disponibilidad * rendimiento * calidad
+	if math.IsNaN(oee) || math.IsInf(oee, 0) {
+		return 0
+	}
+	return oee
+}
+
+// Semaforo clasifica el cumplimiento en verde (>=85%), amarillo (>=70%), rojo (<70%) o sin_datos.
+func Semaforo(productividad float64, tieneDatos bool) string {
+	if !tieneDatos {
+		return "sin_datos"
+	}
+	switch {
+	case productividad >= 0.85:
+		return "verde"
+	case productividad >= 0.70:
+		return "amarillo"
+	default:
+		return "rojo"
+	}
+}
+
+// DuracionBloqueHoras parsea un bloque "HH:MM-HH:MM" y devuelve su duración en horas.
+// Soporta cruce de medianoche (ej. "23:30-00:00" -> 0.5).
+func DuracionBloqueHoras(bloque string) (float64, error) {
+	parts := strings.Split(strings.TrimSpace(bloque), "-")
+	if len(parts) != 2 {
+		return 0, fmt.Errorf("formato de bloque inválido: %q", bloque)
+	}
+	startMin, err := parseHHMM(parts[0])
+	if err != nil {
+		return 0, err
+	}
+	endMin, err := parseHHMM(parts[1])
+	if err != nil {
+		return 0, err
+	}
+	diff := endMin - startMin
+	if diff <= 0 {
+		diff += 24 * 60
+	}
+	return float64(diff) / 60.0, nil
+}
+
+func parseHHMM(s string) (int, error) {
+	hm := strings.Split(strings.TrimSpace(s), ":")
+	if len(hm) != 2 {
+		return 0, fmt.Errorf("hora inválida: %q", s)
+	}
+	h, err := strconv.Atoi(hm[0])
+	if err != nil || h < 0 || h > 23 {
+		return 0, fmt.Errorf("hora fuera de rango: %q", s)
+	}
+	m, err := strconv.Atoi(hm[1])
+	if err != nil || m < 0 || m > 59 {
+		return 0, fmt.Errorf("minuto fuera de rango: %q", s)
+	}
+	return h*60 + m, nil
+}
+
+// BloquesTurno genera los bloques horarios de 8 horas para 1er (06-14), 2do (14-22) o 3er (22-06).
+func BloquesTurno(turno string, granularidad string) []string {
+	var startHour int
+	switch turno {
+	case "2do":
+		startHour = 14
+	case "3er":
+		startHour = 22
+	default:
+		startHour = 6
+	}
+
+	stepMin := 60
+	if granularidad == "30m" {
+		stepMin = 30
+	}
+
+	totalMin := 8 * 60
+	bloques := make([]string, 0, totalMin/stepMin)
+	startTotal := startHour * 60
+
+	for offset := 0; offset < totalMin; offset += stepMin {
+		m1 := (startTotal + offset) % (24 * 60)
+		m2 := (startTotal + offset + stepMin) % (24 * 60)
+		bloques = append(bloques, fmt.Sprintf("%02d:%02d-%02d:%02d", m1/60, m1%60, m2/60, m2%60))
+	}
+	return bloques
+}
