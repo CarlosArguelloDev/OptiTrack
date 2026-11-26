@@ -1,0 +1,20 @@
+{{define "nav.html"}}
+<nav class="flex items-center gap-1 text-xs font-medium">
+  <a href="/"
+     class="rounded-md px-2.5 py-1.5 transition-colors {{if eq . "dashboard"}}bg-zinc-900 text-white{{else}}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{{end}}">
+    Tablero OEE
+  </a>
+  <a href="/catalogos/operadores"
+     class="rounded-md px-2.5 py-1.5 transition-colors {{if eq . "operadores"}}bg-zinc-900 text-white{{else}}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{{end}}">
+    Operadores
+  </a>
+  <a href="/catalogos/maquinas"
+     class="rounded-md px-2.5 py-1.5 transition-colors {{if eq . "maquinas"}}bg-zinc-900 text-white{{else}}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{{end}}">
+    Máquinas
+  </a>
+  <a href="/catalogos/partes"
+     class="rounded-md px-2.5 py-1.5 transition-colors {{if eq . "partes"}}bg-zinc-900 text-white{{else}}text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900{{end}}">
+    Partes / Brands
+  </a>
+</nav>
+{{end}}

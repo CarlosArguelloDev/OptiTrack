@@ -76,12 +76,22 @@
               <span class="font-semibold text-zinc-900">{{$asig.MaquinaNombre}}</span>
               <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">{{$asig.MaquinaProceso}}</span>
             </div>
-            <div class="text-[11px] text-zinc-700 mt-0.5 truncate max-w-[215px]" title="{{$asig.OperadorNombre}}">
-              {{$asig.OperadorNumero}} · {{$asig.OperadorNombre}}
+            <div class="text-[11px] text-zinc-700 mt-0.5 flex items-center justify-between gap-1.5">
+              <span class="truncate max-w-[165px]" title="{{$asig.OperadorNombre}}">{{$asig.OperadorNumero}} · {{$asig.OperadorNombre}}</span>
+              {{if lt $asig.OperadorExpertise 100}}
+              <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">{{$asig.OperadorExpertise}}%</span>
+              {{end}}
             </div>
             <div class="text-[11px] text-zinc-500 mt-0.5 flex items-center justify-between">
               <span class="font-mono">{{$asig.ParteCodigo}}</span>
-              <span>{{printf "%.0f" $asig.PzHoraEstandar}} pz/h · {{$asig.Cavidades}} cav</span>
+              <span>
+                {{if lt $asig.OperadorExpertise 100}}
+                <strong class="text-amber-700">{{printf "%.1f" $asig.PzHoraMetaAjustada}}</strong>/{{printf "%.0f" $asig.PzHoraEstandar}} pz/h
+                {{else}}
+                {{printf "%.0f" $asig.PzHoraEstandar}} pz/h
+                {{end}}
+                · {{$asig.Cavidades}} cav
+              </span>
             </div>
           </td>
 

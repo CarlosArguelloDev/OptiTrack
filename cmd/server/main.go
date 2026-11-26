@@ -32,6 +32,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("error cargando plantillas: %v", err)
 	}
+	cats := handlers.NewCatalogosHandler(repo, dash.Templates())
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", dash.ServeDashboard)
@@ -40,6 +41,21 @@ func main() {
 	mux.HandleFunc("POST /registros/paros", dash.CreateParo)
 	mux.HandleFunc("DELETE /registros/paros/{id}", dash.DeleteParo)
 	mux.HandleFunc("GET /celda/editar", dash.GetCeldaModal)
+
+	mux.HandleFunc("GET /catalogos/operadores", cats.ListOperadores)
+	mux.HandleFunc("POST /catalogos/operadores", cats.CreateOperador)
+	mux.HandleFunc("POST /catalogos/operadores/{id}", cats.UpdateOperador)
+	mux.HandleFunc("DELETE /catalogos/operadores/{id}", cats.DeleteOperador)
+
+	mux.HandleFunc("GET /catalogos/maquinas", cats.ListMaquinas)
+	mux.HandleFunc("POST /catalogos/maquinas", cats.CreateMaquina)
+	mux.HandleFunc("POST /catalogos/maquinas/{id}", cats.UpdateMaquina)
+	mux.HandleFunc("DELETE /catalogos/maquinas/{id}", cats.DeleteMaquina)
+
+	mux.HandleFunc("GET /catalogos/partes", cats.ListPartes)
+	mux.HandleFunc("POST /catalogos/partes", cats.CreateParte)
+	mux.HandleFunc("POST /catalogos/partes/{id}", cats.UpdateParte)
+	mux.HandleFunc("DELETE /catalogos/partes/{id}", cats.DeleteParte)
 
 	srv := &http.Server{
 		Addr:              *addr,

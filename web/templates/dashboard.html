@@ -16,12 +16,15 @@
     <!-- Topbar -->
     <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur">
       <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <div class="h-7 w-7 rounded-md bg-zinc-900 text-white flex items-center justify-center font-semibold text-xs tracking-tight">OT</div>
-          <div>
-            <h1 class="text-sm font-semibold tracking-tight text-zinc-900 leading-none">OptiTrack OEE</h1>
-            <p class="text-[11px] text-zinc-500 mt-0.5">Control granular por hora y media hora</p>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2.5">
+            <div class="h-7 w-7 rounded-md bg-zinc-900 text-white flex items-center justify-center font-semibold text-xs tracking-tight">OT</div>
+            <div>
+              <h1 class="text-sm font-semibold tracking-tight text-zinc-900 leading-none">OptiTrack OEE</h1>
+              <p class="text-[11px] text-zinc-500 mt-0.5">Control granular</p>
+            </div>
           </div>
+          {{template "nav.html" "dashboard"}}
         </div>
 
         <!-- Filtros HTMX -->

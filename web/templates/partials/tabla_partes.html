@@ -1,0 +1,56 @@
+{{define "tabla_partes.html"}}
+{{if .ErrorMsg}}
+<div class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">{{.ErrorMsg}}</div>
+{{end}}
+{{if .SuccessMsg}}
+<div class="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">{{.SuccessMsg}}</div>
+{{end}}
+
+<div class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-zinc-200 text-xs">
+      <thead class="bg-zinc-50 text-[11px] font-medium text-zinc-500">
+        <tr>
+          <th class="px-4 py-2.5 text-left">Código</th>
+          <th class="px-4 py-2.5 text-left">Proceso</th>
+          <th class="px-4 py-2.5 text-right">Pz / Hora Estándar</th>
+          <th class="px-4 py-2.5 text-right">Cavidades (Pz / Brand)</th>
+          <th class="px-4 py-2.5 text-right">Brands / Hora</th>
+          <th class="px-4 py-2.5 text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-200">
+        {{if eq (len .NumerosParte) 0}}
+        <tr>
+          <td colspan="6" class="px-4 py-8 text-center text-zinc-500">No se encontraron números de parte.</td>
+        </tr>
+        {{end}}
+        {{range .NumerosParte}}
+        <tr class="hover:bg-zinc-50/70">
+          <td class="px-4 py-2.5 font-mono font-semibold text-zinc-900">{{.Codigo}}</td>
+          <td class="px-4 py-2.5">
+            <span class="rounded px-2 py-0.5 text-[11px] font-medium {{if eq .Proceso "Vulcanized"}}bg-orange-100 text-orange-800{{else}}bg-blue-100 text-blue-800{{end}}">
+              {{.Proceso}}
+            </span>
+          </td>
+          <td class="px-4 py-2.5 text-right font-mono">{{printf "%.1f" .PzHoraEstandar}}</td>
+          <td class="px-4 py-2.5 text-right font-mono">{{.Cavidades}}</td>
+          <td class="px-4 py-2.5 text-right font-mono">{{printf "%.2f" .BrandsHora}}</td>
+          <td class="px-4 py-2.5 text-right space-x-2 whitespace-nowrap">
+            <button type="button"
+                    onclick="abrirModalParte('{{.ID}}', '{{.Codigo}}', '{{.Proceso}}', '{{.PzHoraEstandar}}', '{{.Cavidades}}', '{{.BrandsHora}}')"
+                    class="text-zinc-700 hover:text-zinc-950 font-medium cursor-pointer">Editar</button>
+            <button type="button"
+                    hx-delete="/catalogos/partes/{{.ID}}?q={{$.Query}}"
+                    hx-target="#tabla-partes"
+                    hx-swap="innerHTML"
+                    hx-confirm="¿Eliminar el número de parte {{.Codigo}}?"
+                    class="text-rose-600 hover:text-rose-800 font-medium cursor-pointer">Eliminar</button>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

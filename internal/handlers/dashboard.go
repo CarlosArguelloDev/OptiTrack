@@ -36,6 +36,11 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 	return &DashboardHandler{repo: repo, tmpl: tmpl}, nil
 }
 
+// Templates expone el *template.Template parseado para otros handlers que comparten layout/parciales.
+func (h *DashboardHandler) Templates() *template.Template {
+	return h.tmpl
+}
+
 // ServeDashboard arma la matriz principal (Operador/Máquina x Bloques Horarios) y renderiza HTML o parcial HTMX.
 func (h *DashboardHandler) ServeDashboard(w http.ResponseWriter, r *http.Request) {
 	fecha, turno, granularidad := parseFiltros(r)

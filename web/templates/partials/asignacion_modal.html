@@ -28,7 +28,7 @@
         <label class="block text-xs font-medium text-zinc-700 mb-1">Operador</label>
         <select name="operador_id" required class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs">
           {{range .Operadores}}
-          <option value="{{.ID}}">{{.NumeroEmpleado}} — {{.Nombre}}</option>
+          <option value="{{.ID}}">{{.NumeroEmpleado}} — {{.Nombre}}{{if lt .PorcentajeExpertise 100}} ({{.PorcentajeExpertise}}%){{end}}</option>
           {{end}}
         </select>
       </div>

@@ -7,7 +7,7 @@
           {{.Asignacion.MaquinaNombre}} · Bloque {{.Bloque}}
         </h3>
         <p class="text-xs text-zinc-500">
-          {{.Asignacion.OperadorNombre}} · Parte {{.Asignacion.ParteCodigo}} ({{printf "%.0f" .Asignacion.PzHoraEstandar}} pz/h)
+          {{.Asignacion.OperadorNombre}}{{if lt .Asignacion.OperadorExpertise 100}} (Aprendiz {{.Asignacion.OperadorExpertise}}%){{end}} · Parte {{.Asignacion.ParteCodigo}} ({{printf "%.1f" .Asignacion.PzHoraMetaAjustada}} pz/h meta)
         </p>
       </div>
       <button type="button" onclick="document.getElementById('modal-container').innerHTML=''"
