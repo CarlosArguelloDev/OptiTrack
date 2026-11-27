@@ -117,6 +117,27 @@ type KPIsGlobales struct {
 	ProductividadMedia float64 `json:"productividad_media"`
 	OEEMedio           float64 `json:"oee_medio"`
 	TotalAsignaciones  int     `json:"total_asignaciones"`
+	GaugeDashOffset    float64 `json:"gauge_dash_offset"`
+}
+
+// BloqueGrafica representa una barra de producción por bloque horario para la gráfica en vivo.
+type BloqueGrafica struct {
+	Bloque     string `json:"bloque"`
+	LabelCorto string `json:"label_corto"`
+	PzOK       int    `json:"pz_ok"`
+	PzScrap    int    `json:"pz_scrap"`
+	AlturaPct  int    `json:"altura_pct"`
+	EsPico     bool   `json:"es_pico"`
+}
+
+// MaquinaRendimiento resume el desempeño de las máquinas principales para barras horizontales.
+type MaquinaRendimiento struct {
+	MaquinaNombre    string  `json:"maquina_nombre"`
+	OperadorNombre   string  `json:"operador_nombre"`
+	Proceso          string  `json:"proceso"`
+	ProductividadPct float64 `json:"productividad_pct"`
+	BarWidthPct      int     `json:"bar_width_pct"`
+	Semaforo         string  `json:"semaforo"`
 }
 
 // CategoriaParoOption describe una categoría de paro soportada.
@@ -127,15 +148,23 @@ type CategoriaParoOption struct {
 
 // DashboardData contiene todo el estado necesario para renderizar el dashboard.
 type DashboardData struct {
-	Fecha          string                `json:"fecha"`
-	Turno          string                `json:"turno"`
-	Granularidad   string                `json:"granularidad"` // "60m" o "30m"
-	Bloques        []string              `json:"bloques"`
-	Filas          []FilaMatriz          `json:"filas"`
-	KPIsGlobales   KPIsGlobales          `json:"kpis_globales"`
-	Operadores     []Operador            `json:"operadores"`
-	Maquinas       []Maquina             `json:"maquinas"`
-	NumerosParte   []NumeroParte         `json:"numeros_parte"`
-	CategoriasParo []CategoriaParoOption `json:"categorias_paro"`
-	Supervisores   []string              `json:"supervisores"`
+	Fecha            string                `json:"fecha"`
+	Turno            string                `json:"turno"`
+	Granularidad     string                `json:"granularidad"` // "60m" o "30m"
+	FiltroQuery      string                `json:"filtro_query"`
+	FiltroProceso    string                `json:"filtro_proceso"`
+	FiltroSupervisor string                `json:"filtro_supervisor"`
+	FiltroEstado     string                `json:"filtro_estado"`
+	Bloques          []string              `json:"bloques"`
+	Filas            []FilaMatriz          `json:"filas"`
+	TotalSinFiltro   int                   `json:"total_sin_filtro"`
+	GraficaBloques   []BloqueGrafica       `json:"grafica_bloques"`
+	TopMaquinas      []MaquinaRendimiento  `json:"top_maquinas"`
+	MensajeFlash     string                `json:"mensaje_flash"`
+	KPIsGlobales     KPIsGlobales          `json:"kpis_globales"`
+	Operadores       []Operador            `json:"operadores"`
+	Maquinas         []Maquina             `json:"maquinas"`
+	NumerosParte     []NumeroParte         `json:"numeros_parte"`
+	CategoriasParo   []CategoriaParoOption `json:"categorias_paro"`
+	Supervisores     []string              `json:"supervisores"`
 }

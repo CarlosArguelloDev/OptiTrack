@@ -440,6 +440,45 @@ WHERE a.id = ?;`
 	return d, nil
 }
 
+// DeleteAsignacion elimina una asignación de turno (y en cascada sus registros de producción/paros).
+func (r *Repository) DeleteAsignacion(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM asignaciones_turno WHERE id = ?;`, id)
+	if err != nil {
+		return fmt.Errorf("eliminando asignacion %d: %w", id, err)
+	}
+	return nil
+}
+
+// CopyLatestAsignaciones clona las asignaciones del último turno registrado distinto a targetFecha.
+// Devuelve la cantidad de líneas insertadas y la fecha de origen.
+func (r *Repository) CopyLatestAsignaciones(ctx context.Context, targetFecha, targetTurno string) (int, string, error) {
+	var srcFecha string
+	const findSrc = `
+SELECT fecha FROM asignaciones_turno
+WHERE turno = ? AND fecha <> ?
+ORDER BY fecha DESC
+LIMIT 1;`
+	err := r.db.QueryRowContext(ctx, findSrc, targetTurno, targetFecha).Scan(&srcFecha)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", nil
+	}
+	if err != nil {
+		return 0, "", fmt.Errorf("buscando turno previo: %w", err)
+	}
+
+	const copySQL = `
+INSERT OR IGNORE INTO asignaciones_turno (fecha, turno, supervisor, operador_id, maquina_id, numero_parte_id)
+SELECT ?, turno, supervisor, operador_id, maquina_id, numero_parte_id
+FROM asignaciones_turno
+WHERE fecha = ? AND turno = ?;`
+	res, err := r.db.ExecContext(ctx, copySQL, targetFecha, srcFecha, targetTurno)
+	if err != nil {
+		return 0, srcFecha, fmt.Errorf("copiando asignaciones de %s: %w", srcFecha, err)
+	}
+	n, _ := res.RowsAffected()
+	return int(n), srcFecha, nil
+}
+
 func inPlaceholders(ids []int64) (string, []any) {
 	ph := make([]string, len(ids))
 	args := make([]any, len(ids))
