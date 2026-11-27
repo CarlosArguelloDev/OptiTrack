@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -41,11 +43,21 @@ func (h *DashboardHandler) Templates() *template.Template {
 	return h.tmpl
 }
 
+type filtroDashboard struct {
+	Fecha        string
+	Turno        string
+	Granularidad string
+	Query        string
+	Proceso      string
+	Supervisor   string
+	Estado       string
+}
+
 // ServeDashboard arma la matriz principal (Operador/Máquina x Bloques Horarios) y renderiza HTML o parcial HTMX.
 func (h *DashboardHandler) ServeDashboard(w http.ResponseWriter, r *http.Request) {
-	fecha, turno, granularidad := parseFiltros(r)
+	f := parseFiltros(r)
 
-	data, err := h.buildDashboardData(r.Context(), fecha, turno, granularidad)
+	data, err := h.buildDashboardData(r.Context(), f, "")
 	if err != nil {
 		http.Error(w, "Error cargando datos del dashboard: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -69,7 +81,7 @@ func (h *DashboardHandler) CreateAsignacion(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Formulario inválido", http.StatusBadRequest)
 		return
 	}
-	fecha, turno, granularidad := parseFiltrosFromForm(r)
+	f := parseFiltrosFromForm(r)
 	opID, err1 := strconv.ParseInt(r.FormValue("operador_id"), 10, 64)
 	maqID, err2 := strconv.ParseInt(r.FormValue("maquina_id"), 10, 64)
 	npID, err3 := strconv.ParseInt(r.FormValue("numero_parte_id"), 10, 64)
@@ -79,8 +91,8 @@ func (h *DashboardHandler) CreateAsignacion(w http.ResponseWriter, r *http.Reque
 	}
 
 	asig := models.AsignacionTurno{
-		Fecha:         fecha,
-		Turno:         turno,
+		Fecha:         f.Fecha,
+		Turno:         f.Turno,
 		Supervisor:    strings.TrimSpace(r.FormValue("supervisor")),
 		OperadorID:    opID,
 		MaquinaID:     maqID,
@@ -90,7 +102,44 @@ func (h *DashboardHandler) CreateAsignacion(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Error creando asignación: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	h.renderMatrix(w, r, fecha, turno, granularidad)
+	h.renderMatrix(w, r, f, "Línea asignada al turno.")
+}
+
+// CopyAsignaciones clona las asignaciones del último turno registrado distinto a la fecha actual.
+func (h *DashboardHandler) CopyAsignaciones(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+	f := parseFiltrosFromForm(r)
+	if f.Fecha == "" {
+		f = parseFiltros(r)
+	}
+	n, srcFecha, err := h.repo.CopyLatestAsignaciones(r.Context(), f.Fecha, f.Turno)
+	if err != nil {
+		http.Error(w, "Error copiando turno previo: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	msg := fmt.Sprintf("No se encontró un turno %s previo con asignaciones para copiar.", f.Turno)
+	if srcFecha != "" {
+		msg = fmt.Sprintf("Se copiaron %d líneas del turno %s (%s).", n, f.Turno, srcFecha)
+	}
+	h.renderMatrix(w, r, f, msg)
+}
+
+// DeleteAsignacion elimina una asignación de turno y re-renderiza la matriz.
+func (h *DashboardHandler) DeleteAsignacion(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "ID de asignación inválido", http.StatusBadRequest)
+		return
+	}
+	if err := h.repo.DeleteAsignacion(r.Context(), id); err != nil {
+		http.Error(w, "Error eliminando asignación: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	f := parseFiltros(r)
+	h.renderMatrix(w, r, f, "Asignación eliminada del turno.")
 }
 
 // UpsertProduccion guarda piezas OK y scrap de un bloque horario y re-renderiza la matriz.
@@ -119,8 +168,8 @@ func (h *DashboardHandler) UpsertProduccion(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	fecha, turno, granularidad := parseFiltrosFromForm(r)
-	h.renderMatrix(w, r, fecha, turno, granularidad)
+	f := parseFiltrosFromForm(r)
+	h.renderMatrix(w, r, f, "")
 }
 
 // CreateParo registra un paro en un bloque horario y re-renderiza la matriz.
@@ -151,8 +200,8 @@ func (h *DashboardHandler) CreateParo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fecha, turno, granularidad := parseFiltrosFromForm(r)
-	h.renderMatrix(w, r, fecha, turno, granularidad)
+	f := parseFiltrosFromForm(r)
+	h.renderMatrix(w, r, f, "")
 }
 
 // DeleteParo elimina un registro de paro y re-renderiza la matriz.
@@ -167,8 +216,8 @@ func (h *DashboardHandler) DeleteParo(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error eliminando paro: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	fecha, turno, granularidad := parseFiltros(r)
-	h.renderMatrix(w, r, fecha, turno, granularidad)
+	f := parseFiltros(r)
+	h.renderMatrix(w, r, f, "")
 }
 
 // GetCeldaModal devuelve el modal HTMX con los datos actuales de producción y paros del bloque.
@@ -179,7 +228,7 @@ func (h *DashboardHandler) GetCeldaModal(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Parámetros inválidos", http.StatusBadRequest)
 		return
 	}
-	fecha, turno, granularidad := parseFiltros(r)
+	f := parseFiltros(r)
 
 	asig, err := h.repo.GetAsignacionPorID(r.Context(), asigID)
 	if err != nil {
@@ -201,21 +250,29 @@ func (h *DashboardHandler) GetCeldaModal(w http.ResponseWriter, r *http.Request)
 
 	celda := calcularCelda(asig, bloque, prodMap[asigID], paroMap[asigID])
 	vm := struct {
-		Asignacion     models.AsignacionDetalle
-		Bloque         string
-		Fecha          string
-		Turno          string
-		Granularidad   string
-		Celda          models.CeldaBloque
-		CategoriasParo []models.CategoriaParoOption
+		Asignacion       models.AsignacionDetalle
+		Bloque           string
+		Fecha            string
+		Turno            string
+		Granularidad     string
+		FiltroQuery      string
+		FiltroProceso    string
+		FiltroSupervisor string
+		FiltroEstado     string
+		Celda            models.CeldaBloque
+		CategoriasParo   []models.CategoriaParoOption
 	}{
-		Asignacion:     asig,
-		Bloque:         bloque,
-		Fecha:          fecha,
-		Turno:          turno,
-		Granularidad:   granularidad,
-		Celda:          celda,
-		CategoriasParo: kpi.CategoriasParo,
+		Asignacion:       asig,
+		Bloque:           bloque,
+		Fecha:            f.Fecha,
+		Turno:            f.Turno,
+		Granularidad:     f.Granularidad,
+		FiltroQuery:      f.Query,
+		FiltroProceso:    f.Proceso,
+		FiltroSupervisor: f.Supervisor,
+		FiltroEstado:     f.Estado,
+		Celda:            celda,
+		CategoriasParo:   kpi.CategoriasParo,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -224,8 +281,8 @@ func (h *DashboardHandler) GetCeldaModal(w http.ResponseWriter, r *http.Request)
 	}
 }
 
-func (h *DashboardHandler) renderMatrix(w http.ResponseWriter, r *http.Request, fecha, turno, granularidad string) {
-	data, err := h.buildDashboardData(r.Context(), fecha, turno, granularidad)
+func (h *DashboardHandler) renderMatrix(w http.ResponseWriter, r *http.Request, f filtroDashboard, flash string) {
+	data, err := h.buildDashboardData(r.Context(), f, flash)
 	if err != nil {
 		http.Error(w, "Error reconstruyendo matriz: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -236,10 +293,10 @@ func (h *DashboardHandler) renderMatrix(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-func (h *DashboardHandler) buildDashboardData(ctx context.Context, fecha, turno, granularidad string) (models.DashboardData, error) {
-	bloques := kpi.BloquesTurno(turno, granularidad)
+func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashboard, flash string) (models.DashboardData, error) {
+	bloques := kpi.BloquesTurno(f.Turno, f.Granularidad)
 
-	asignaciones, err := h.repo.GetAsignacionesConDetalles(ctx, fecha, turno)
+	asignaciones, err := h.repo.GetAsignacionesConDetalles(ctx, f.Fecha, f.Turno)
 	if err != nil {
 		return models.DashboardData{}, err
 	}
@@ -260,12 +317,28 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, fecha, turno,
 
 	filas := make([]models.FilaMatriz, 0, len(asignaciones))
 	var globales models.KPIsGlobales
-	globales.TotalAsignaciones = len(asignaciones)
-
 	var sumProdGlobal, sumOEEGlobal float64
 	var filasConDatos int
 
+	bloquePzOK := make([]int, len(bloques))
+	bloqueScrap := make([]int, len(bloques))
+
+	qLower := strings.ToLower(f.Query)
+
 	for _, asig := range asignaciones {
+		if f.Proceso != "" && asig.MaquinaProceso != f.Proceso {
+			continue
+		}
+		if f.Supervisor != "" && !strings.EqualFold(strings.TrimSpace(asig.Supervisor), f.Supervisor) {
+			continue
+		}
+		if qLower != "" {
+			haystack := strings.ToLower(asig.MaquinaNombre + " " + asig.OperadorNombre + " " + asig.OperadorNumero + " " + asig.ParteCodigo)
+			if !strings.Contains(haystack, qLower) {
+				continue
+			}
+		}
+
 		asig.PzHoraMetaAjustada = kpi.MetaAjustadaPorExpertise(asig.PzHoraEstandar, asig.OperadorExpertise)
 		fila := models.FilaMatriz{
 			Asignacion: asig,
@@ -294,26 +367,101 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, fecha, turno,
 			fila.ProductividadTurno = kpi.CalcularProductividadNeta(fila.TotalPzOK, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoJust)
 			fila.OEETurno = kpi.CalcularOEE(fila.TotalPzOK, fila.TotalScrap, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoTotal, fila.TotalMinParoJust)
 			fila.SemaforoTurno = kpi.Semaforo(fila.ProductividadTurno, true)
+		} else {
+			fila.SemaforoTurno = "sin_datos"
+		}
+
+		if f.Estado != "" && fila.SemaforoTurno != f.Estado {
+			continue
+		}
+
+		for idx, c := range fila.Celdas {
+			bloquePzOK[idx] += c.PzOK
+			bloqueScrap[idx] += c.PzScrap
+		}
+		if fila.SemaforoTurno != "sin_datos" {
 			sumProdGlobal += fila.ProductividadTurno
 			sumOEEGlobal += fila.OEETurno
 			filasConDatos++
-		} else {
-			fila.SemaforoTurno = "sin_datos"
 		}
 
 		globales.TotalPzOK += fila.TotalPzOK
 		globales.TotalScrap += fila.TotalScrap
 		globales.TotalBrands += fila.TotalBrands
-
 		filas = append(filas, fila)
 	}
 
+	globales.TotalAsignaciones = len(filas)
 	if totalPz := globales.TotalPzOK + globales.TotalScrap; totalPz > 0 {
 		globales.PorcentajeScrap = (float64(globales.TotalScrap) / float64(totalPz)) * 100.0
 	}
 	if filasConDatos > 0 {
 		globales.ProductividadMedia = sumProdGlobal / float64(filasConDatos)
 		globales.OEEMedio = sumOEEGlobal / float64(filasConDatos)
+	}
+	// Semicírculo SVG de r=80 -> longitud ~251.33
+	prodClamped := globales.ProductividadMedia
+	if prodClamped < 0 {
+		prodClamped = 0
+	} else if prodClamped > 1 {
+		prodClamped = 1
+	}
+	globales.GaugeDashOffset = 251.33 * (1.0 - prodClamped)
+
+	// Gráfica de barras por bloque horario
+	maxBloque := 0
+	for _, v := range bloquePzOK {
+		if v > maxBloque {
+			maxBloque = v
+		}
+	}
+	grafica := make([]models.BloqueGrafica, len(bloques))
+	for i, b := range bloques {
+		label := b
+		if parts := strings.Split(b, "-"); len(parts) == 2 {
+			label = parts[0]
+		}
+		alt := 0
+		if maxBloque > 0 && bloquePzOK[i] > 0 {
+			alt = (bloquePzOK[i] * 100) / maxBloque
+			if alt < 8 {
+				alt = 8
+			}
+		}
+		grafica[i] = models.BloqueGrafica{
+			Bloque:     b,
+			LabelCorto: label,
+			PzOK:       bloquePzOK[i],
+			PzScrap:    bloqueScrap[i],
+			AlturaPct:  alt,
+			EsPico:     maxBloque > 0 && bloquePzOK[i] == maxBloque,
+		}
+	}
+
+	// Top 4 máquinas por rendimiento
+	top := make([]models.MaquinaRendimiento, 0, len(filas))
+	for _, fila := range filas {
+		pct := fila.ProductividadTurno * 100.0
+		w := int(pct)
+		if w < 0 {
+			w = 0
+		} else if w > 100 {
+			w = 100
+		}
+		top = append(top, models.MaquinaRendimiento{
+			MaquinaNombre:    fila.Asignacion.MaquinaNombre,
+			OperadorNombre:   fila.Asignacion.OperadorNombre,
+			Proceso:          fila.Asignacion.MaquinaProceso,
+			ProductividadPct: pct,
+			BarWidthPct:      w,
+			Semaforo:         fila.SemaforoTurno,
+		})
+	}
+	sort.Slice(top, func(i, j int) bool {
+		return top[i].ProductividadPct > top[j].ProductividadPct
+	})
+	if len(top) > 4 {
+		top = top[:4]
 	}
 
 	operadores, err := h.repo.ListOperadores(ctx)
@@ -330,17 +478,25 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, fecha, turno,
 	}
 
 	return models.DashboardData{
-		Fecha:          fecha,
-		Turno:          turno,
-		Granularidad:   granularidad,
-		Bloques:        bloques,
-		Filas:          filas,
-		KPIsGlobales:   globales,
-		Operadores:     operadores,
-		Maquinas:       maquinas,
-		NumerosParte:   partes,
-		CategoriasParo: kpi.CategoriasParo,
-		Supervisores:   kpi.SupervisoresCatalogo,
+		Fecha:            f.Fecha,
+		Turno:            f.Turno,
+		Granularidad:     f.Granularidad,
+		FiltroQuery:      f.Query,
+		FiltroProceso:    f.Proceso,
+		FiltroSupervisor: f.Supervisor,
+		FiltroEstado:     f.Estado,
+		Bloques:          bloques,
+		Filas:            filas,
+		TotalSinFiltro:   len(asignaciones),
+		GraficaBloques:   grafica,
+		TopMaquinas:      top,
+		MensajeFlash:     flash,
+		KPIsGlobales:     globales,
+		Operadores:       operadores,
+		Maquinas:         maquinas,
+		NumerosParte:     partes,
+		CategoriasParo:   kpi.CategoriasParo,
+		Supervisores:     kpi.SupervisoresCatalogo,
 	}, nil
 }
 
@@ -381,15 +537,22 @@ func calcularCelda(
 	return celda
 }
 
-func parseFiltros(r *http.Request) (fecha, turno, granularidad string) {
-	return normalizeFiltros(r.URL.Query().Get("fecha"), r.URL.Query().Get("turno"), r.URL.Query().Get("granularidad"))
+func parseFiltros(r *http.Request) filtroDashboard {
+	q := r.URL.Query()
+	return normalizeFiltros(
+		q.Get("fecha"), q.Get("turno"), q.Get("granularidad"),
+		q.Get("q"), q.Get("proceso"), q.Get("supervisor"), q.Get("estado"),
+	)
 }
 
-func parseFiltrosFromForm(r *http.Request) (fecha, turno, granularidad string) {
-	return normalizeFiltros(r.FormValue("fecha"), r.FormValue("turno"), r.FormValue("granularidad"))
+func parseFiltrosFromForm(r *http.Request) filtroDashboard {
+	return normalizeFiltros(
+		r.FormValue("fecha"), r.FormValue("turno"), r.FormValue("granularidad"),
+		r.FormValue("q"), r.FormValue("proceso"), r.FormValue("supervisor"), r.FormValue("estado"),
+	)
 }
 
-func normalizeFiltros(fecha, turno, granularidad string) (string, string, string) {
+func normalizeFiltros(fecha, turno, granularidad, query, proceso, supervisor, estado string) filtroDashboard {
 	fecha = strings.TrimSpace(fecha)
 	if fecha == "" {
 		fecha = time.Now().Format("2006-01-02")
@@ -400,5 +563,21 @@ func normalizeFiltros(fecha, turno, granularidad string) (string, string, string
 	if granularidad != "30m" {
 		granularidad = "60m"
 	}
-	return fecha, turno, granularidad
+	proceso = strings.TrimSpace(proceso)
+	if proceso != "Confection" && proceso != "Vulcanized" {
+		proceso = ""
+	}
+	estado = strings.TrimSpace(estado)
+	if estado != "verde" && estado != "amarillo" && estado != "rojo" && estado != "sin_datos" {
+		estado = ""
+	}
+	return filtroDashboard{
+		Fecha:        fecha,
+		Turno:        turno,
+		Granularidad: granularidad,
+		Query:        strings.TrimSpace(query),
+		Proceso:      proceso,
+		Supervisor:   strings.TrimSpace(supervisor),
+		Estado:       estado,
+	}
 }

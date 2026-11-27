@@ -35,8 +35,11 @@ func main() {
 	cats := handlers.NewCatalogosHandler(repo, dash.Templates())
 
 	mux := http.NewServeMux()
+	mux.Handle("GET /static/", http.FileServer(http.FS(web.StaticFS)))
 	mux.HandleFunc("GET /", dash.ServeDashboard)
 	mux.HandleFunc("POST /asignaciones", dash.CreateAsignacion)
+	mux.HandleFunc("POST /asignaciones/copiar", dash.CopyAsignaciones)
+	mux.HandleFunc("DELETE /asignaciones/{id}", dash.DeleteAsignacion)
 	mux.HandleFunc("POST /registros/produccion", dash.UpsertProduccion)
 	mux.HandleFunc("POST /registros/paros", dash.CreateParo)
 	mux.HandleFunc("DELETE /registros/paros/{id}", dash.DeleteParo)
