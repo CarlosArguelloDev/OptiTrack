@@ -1,45 +1,45 @@
 {{define "tabla_maquinas.html"}}
 {{if .ErrorMsg}}
-<div class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">{{.ErrorMsg}}</div>
+<div class="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-[#E31E24]">{{.ErrorMsg}}</div>
 {{end}}
 {{if .SuccessMsg}}
-<div class="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">{{.SuccessMsg}}</div>
+<div class="mb-3 rounded-2xl border border-[#005596]/20 bg-[#EBF3FA] px-4 py-2.5 text-xs font-medium text-[#005596]">{{.SuccessMsg}}</div>
 {{end}}
 
-<div class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
+<div class="card-surface overflow-hidden">
   <div class="overflow-x-auto">
-    <table class="min-w-full divide-y divide-zinc-200 text-xs">
-      <thead class="bg-zinc-50 text-[11px] font-medium text-zinc-500">
+    <table class="min-w-full divide-y divide-slate-200/80 text-xs">
+      <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
         <tr>
-          <th class="px-4 py-2.5 text-left">Máquina</th>
-          <th class="px-4 py-2.5 text-left">Proceso</th>
-          <th class="px-4 py-2.5 text-right">Acciones</th>
+          <th class="px-4 py-3 text-left">Máquina</th>
+          <th class="px-4 py-3 text-left">Proceso</th>
+          <th class="px-4 py-3 text-right">Acciones</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-zinc-200">
+      <tbody class="divide-y divide-slate-200/70">
         {{if eq (len .Maquinas) 0}}
         <tr>
-          <td colspan="3" class="px-4 py-8 text-center text-zinc-500">No se encontraron máquinas.</td>
+          <td colspan="3" class="px-4 py-8 text-center text-slate-500">No se encontraron máquinas.</td>
         </tr>
         {{end}}
         {{range .Maquinas}}
-        <tr class="hover:bg-zinc-50/70">
-          <td class="px-4 py-2.5 font-semibold text-zinc-900">{{.Nombre}}</td>
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="px-4 py-2.5 font-bold text-slate-900">{{.Nombre}}</td>
           <td class="px-4 py-2.5">
-            <span class="rounded px-2 py-0.5 text-[11px] font-medium {{if eq .Proceso "Vulcanized"}}bg-orange-100 text-orange-800{{else}}bg-blue-100 text-blue-800{{end}}">
+            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">
               {{.Proceso}}
             </span>
           </td>
-          <td class="px-4 py-2.5 text-right space-x-2 whitespace-nowrap">
+          <td class="px-4 py-2.5 text-right space-x-3 whitespace-nowrap">
             <button type="button"
                     onclick="abrirModalMaquina('{{.ID}}', '{{.Nombre}}', '{{.Proceso}}')"
-                    class="text-zinc-700 hover:text-zinc-950 font-medium cursor-pointer">Editar</button>
+                    class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
             <button type="button"
-                    hx-delete="/catalogos/maquinas/{{.ID}}?q={{$.Query}}"
+                    hx-delete="/catalogos/maquinas/{{.ID}}?q={{$.Query}}&proceso={{$.Proceso}}"
                     hx-target="#tabla-maquinas"
                     hx-swap="innerHTML"
                     hx-confirm="¿Eliminar la máquina {{.Nombre}}?"
-                    class="text-rose-600 hover:text-rose-800 font-medium cursor-pointer">Eliminar</button>
+                    class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
           </td>
         </tr>
         {{end}}

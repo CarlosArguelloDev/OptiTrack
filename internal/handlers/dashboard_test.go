@@ -189,4 +189,55 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	if recDel.Code != http.StatusOK || !strings.Contains(recDel.Body.String(), "asignaciones de turno registradas") {
 		t.Fatalf("DeleteOperador con FK debería devolver mensaje amigable, code=%d body=%s", recDel.Code, recDel.Body.String())
 	}
+
+	// 5. Filtros del dashboard (proceso, estado, q)
+	reqFilt := httptest.NewRequest(http.MethodGet, "/?fecha=2026-10-16&turno=1er&proceso=Confection&estado=verde&q=CK+TEST", nil)
+	recFilt := httptest.NewRecorder()
+	dash.ServeDashboard(recFilt, reqFilt)
+	if recFilt.Code != http.StatusOK || !strings.Contains(recFilt.Body.String(), "CK TEST") {
+		t.Fatalf("GET / con filtros debería mostrar CK TEST, code=%d", recFilt.Code)
+	}
+
+	reqVulk := httptest.NewRequest(http.MethodGet, "/?fecha=2026-10-16&turno=1er&proceso=Vulcanized", nil)
+	recVulk := httptest.NewRecorder()
+	dash.ServeDashboard(recVulk, reqVulk)
+	if recVulk.Code != http.StatusOK || !strings.Contains(recVulk.Body.String(), "Ninguna línea coincide con los filtros") {
+		t.Fatalf("GET / con proceso Vulcanized debería filtrar CK TEST, code=%d", recVulk.Code)
+	}
+
+	// 6. Copiar turno anterior a nueva fecha
+	copyForm := url.Values{"fecha": {"2026-10-17"}, "turno": {"1er"}, "granularidad": {"60m"}}
+	reqCopy := httptest.NewRequest(http.MethodPost, "/asignaciones/copiar", strings.NewReader(copyForm.Encode()))
+	reqCopy.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recCopy := httptest.NewRecorder()
+	dash.CopyAsignaciones(recCopy, reqCopy)
+	if recCopy.Code != http.StatusOK || !strings.Contains(recCopy.Body.String(), "Se copiaron 1 líneas") {
+		t.Fatalf("CopyAsignaciones falló: code=%d body=%s", recCopy.Code, recCopy.Body.String())
+	}
+
+	// 7. Eliminar asignación copiada (ID=2)
+	reqDelAsig := httptest.NewRequest(http.MethodDelete, "/asignaciones/2?fecha=2026-10-17&turno=1er", nil)
+	reqDelAsig.SetPathValue("id", "2")
+	recDelAsig := httptest.NewRecorder()
+	dash.DeleteAsignacion(recDelAsig, reqDelAsig)
+	if recDelAsig.Code != http.StatusOK || !strings.Contains(recDelAsig.Body.String(), "Asignación eliminada") {
+		t.Fatalf("DeleteAsignacion falló: code=%d", recDelAsig.Code)
+	}
+
+	// 8. Renderizado de las 3 vistas de catálogos
+	for _, tc := range []struct {
+		url string
+		fn  http.HandlerFunc
+	}{
+		{"/catalogos/operadores", cats.ListOperadores},
+		{"/catalogos/maquinas", cats.ListMaquinas},
+		{"/catalogos/partes", cats.ListPartes},
+	} {
+		r := httptest.NewRequest(http.MethodGet, tc.url, nil)
+		w := httptest.NewRecorder()
+		tc.fn(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s devolvió %d", tc.url, w.Code)
+		}
+	}
 }

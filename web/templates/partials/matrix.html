@@ -1,90 +1,234 @@
 {{define "matrix.html"}}
-<!-- Tarjetas KPI del turno -->
-<section class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-  <div class="rounded-lg border border-zinc-200 bg-white p-3.5">
-    <div class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Piezas OK</div>
-    <div class="mt-1 flex items-baseline justify-between">
-      <span class="text-2xl font-semibold tracking-tight text-zinc-900">{{.KPIsGlobales.TotalPzOK}}</span>
-      <span class="text-xs text-zinc-500">{{.KPIsGlobales.TotalAsignaciones}} líneas</span>
+{{if .MensajeFlash}}
+<div class="mb-4 flex items-center justify-between rounded-2xl border border-[#005596]/20 bg-[#EBF3FA] px-4 py-2.5 text-xs font-medium text-[#005596] enter-fade">
+  <span>{{.MensajeFlash}}</span>
+  <button type="button" onclick="this.parentElement.remove()" class="text-[#005596]/70 hover:text-[#005596] cursor-pointer">✕</button>
+</div>
+{{end}}
+
+<!-- Fila de 5 KPI Cards estilo Manufix -->
+<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 mb-5 enter-fade">
+  <div class="card-surface card-hover p-4 flex items-center justify-between gap-2">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Piezas OK</div>
+      <div class="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{{.KPIsGlobales.TotalPzOK}}</div>
+      <div class="mt-1 text-[11px] text-slate-500">{{.KPIsGlobales.TotalAsignaciones}} líneas activas</div>
     </div>
+    <svg class="w-12 h-10 shrink-0" viewBox="0 0 48 40" fill="none">
+      <rect x="4" y="22" width="6" height="14" rx="2" fill="#E2E8F0"/>
+      <rect x="14" y="14" width="6" height="22" rx="2" fill="#CBD5E1"/>
+      <rect x="24" y="6" width="6" height="30" rx="2" fill="#005596"/>
+      <rect x="34" y="16" width="6" height="20" rx="2" fill="#E2E8F0"/>
+    </svg>
   </div>
-  <div class="rounded-lg border border-zinc-200 bg-white p-3.5">
-    <div class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Scrap</div>
-    <div class="mt-1 flex items-baseline justify-between">
-      <span class="text-2xl font-semibold tracking-tight text-zinc-900">{{.KPIsGlobales.TotalScrap}}</span>
-      <span class="text-xs font-medium {{if gt .KPIsGlobales.PorcentajeScrap 3.0}}text-rose-600{{else}}text-zinc-500{{end}}">
-        {{printf "%.2f%%" .KPIsGlobales.PorcentajeScrap}}
+
+  <div class="card-surface card-hover p-4 flex items-center justify-between gap-2">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Productividad</div>
+      <div class="mt-1.5 text-2xl font-bold tracking-tight text-[#005596] tabular-nums">{{printf "%.1f%%" (mul100 .KPIsGlobales.ProductividadMedia)}}</div>
+      <div class="mt-1 text-[11px] text-slate-500">Meta neta del turno</div>
+    </div>
+    <svg class="w-12 h-10 shrink-0" viewBox="0 0 48 40" fill="none">
+      <rect x="4" y="24" width="6" height="12" rx="2" fill="#E2E8F0"/>
+      <rect x="14" y="18" width="6" height="18" rx="2" fill="#CBD5E1"/>
+      <rect x="24" y="10" width="6" height="26" rx="2" fill="#005596"/>
+      <rect x="34" y="12" width="6" height="24" rx="2" fill="#93C5FD"/>
+    </svg>
+  </div>
+
+  <div class="card-surface card-hover p-4 flex items-center justify-between gap-2">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">OEE Turno</div>
+      <div class="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{{printf "%.1f%%" (mul100 .KPIsGlobales.OEEMedio)}}</div>
+      <div class="mt-1 text-[11px] text-slate-500">Disp · Rend · Calidad</div>
+    </div>
+    <svg class="w-12 h-10 shrink-0" viewBox="0 0 48 40" fill="none">
+      <rect x="4" y="20" width="6" height="16" rx="2" fill="#CBD5E1"/>
+      <rect x="14" y="10" width="6" height="26" rx="2" fill="#005596"/>
+      <rect x="24" y="16" width="6" height="20" rx="2" fill="#E2E8F0"/>
+      <rect x="34" y="14" width="6" height="22" rx="2" fill="#CBD5E1"/>
+    </svg>
+  </div>
+
+  <div class="card-surface card-hover p-4 flex items-center justify-between gap-2">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Brands Totales</div>
+      <div class="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{{printf "%.2f" .KPIsGlobales.TotalBrands}}</div>
+      <div class="mt-1 text-[11px] text-slate-500">Turno {{.Turno}}</div>
+    </div>
+    <svg class="w-12 h-10 shrink-0" viewBox="0 0 48 40" fill="none">
+      <rect x="4" y="26" width="6" height="10" rx="2" fill="#E2E8F0"/>
+      <rect x="14" y="18" width="6" height="18" rx="2" fill="#E2E8F0"/>
+      <rect x="24" y="12" width="6" height="24" rx="2" fill="#CBD5E1"/>
+      <rect x="34" y="6" width="6" height="30" rx="2" fill="#005596"/>
+    </svg>
+  </div>
+
+  <div class="card-surface card-hover p-4 flex items-center justify-between gap-2 col-span-2 sm:col-span-1">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Scrap Total</div>
+      <div class="mt-1.5 text-2xl font-bold tracking-tight {{if gt .KPIsGlobales.TotalScrap 0}}text-[#E31E24]{{else}}text-slate-900{{end}} tabular-nums">{{.KPIsGlobales.TotalScrap}}</div>
+      <div class="mt-1 text-[11px] font-medium {{if gt .KPIsGlobales.PorcentajeScrap 3.0}}text-[#E31E24]{{else}}text-slate-500{{end}}">
+        {{printf "%.2f%%" .KPIsGlobales.PorcentajeScrap}} del total
+      </div>
+    </div>
+    <svg class="w-12 h-10 shrink-0" viewBox="0 0 48 40" fill="none">
+      <rect x="4" y="28" width="6" height="8" rx="2" fill="#E2E8F0"/>
+      <rect x="14" y="24" width="6" height="12" rx="2" fill="#E2E8F0"/>
+      <rect x="24" y="20" width="6" height="16" rx="2" fill="{{if gt .KPIsGlobales.TotalScrap 0}}#E31E24{{else}}#CBD5E1{{end}}"/>
+      <rect x="34" y="26" width="6" height="10" rx="2" fill="#E2E8F0"/>
+    </svg>
+  </div>
+</section>
+
+<!-- Bento Row: Gráfica en vivo por bloque + Gauge de Eficiencia & Top Máquinas -->
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5 enter-fade">
+  <!-- Gráfica de Producción por Bloque Horario (2/3) -->
+  <div class="card-surface p-5 lg:col-span-2 flex flex-col justify-between">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Producción por Bloque Horario</h2>
+        <p class="text-[11px] text-slate-500">Piezas OK acumuladas en el turno {{.Turno}} ({{.Fecha}})</p>
+      </div>
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3FA] px-2.5 py-1 text-[11px] font-semibold text-[#005596]">
+        <span class="h-2 w-2 rounded-full bg-[#005596]"></span> Bloque pico
       </span>
     </div>
-  </div>
-  <div class="rounded-lg border border-zinc-200 bg-white p-3.5">
-    <div class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Brands Totales</div>
-    <div class="mt-1 flex items-baseline justify-between">
-      <span class="text-2xl font-semibold tracking-tight text-zinc-900">{{printf "%.2f" .KPIsGlobales.TotalBrands}}</span>
-      <span class="text-xs text-zinc-500">Turno {{.Turno}}</span>
+
+    <div class="h-44 flex items-end gap-2 pt-4 border-b border-slate-100 pb-2 overflow-x-auto">
+      {{range .GraficaBloques}}
+      <div class="flex-1 min-w-[34px] flex flex-col items-center justify-end h-full group">
+        <span class="text-[10px] font-semibold tabular-nums mb-1 {{if .EsPico}}text-[#005596]{{else}}text-slate-400 group-hover:text-slate-700{{end}}">
+          {{if gt .PzOK 0}}{{.PzOK}}{{end}}
+        </span>
+        <div class="w-full max-w-[38px] rounded-t-lg transition-all duration-300 {{if .EsPico}}bg-[#005596] shadow-sm{{else if gt .PzOK 0}}bg-slate-200 group-hover:bg-[#005596]/50{{else}}bg-slate-100{{end}}"
+             style="height: {{if gt .AlturaPct 0}}{{.AlturaPct}}%{{else}}4px{{end}};"
+             title="{{.Bloque}}: {{.PzOK}} pz OK / {{.PzScrap}} scrap"></div>
+      </div>
+      {{end}}
+    </div>
+    <div class="flex gap-2 pt-2 overflow-x-auto">
+      {{range .GraficaBloques}}
+      <div class="flex-1 min-w-[34px] text-center text-[10px] font-mono text-slate-400">{{.LabelCorto}}</div>
+      {{end}}
     </div>
   </div>
-  <div class="rounded-lg border border-zinc-200 bg-white p-3.5">
-    <div class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Productividad Media</div>
-    <div class="mt-1 flex items-baseline justify-between">
-      <span class="text-2xl font-semibold tracking-tight text-zinc-900">{{printf "%.1f%%" (mul100 .KPIsGlobales.ProductividadMedia)}}</span>
-      <span class="text-xs text-zinc-500">OEE {{printf "%.1f%%" (mul100 .KPIsGlobales.OEEMedio)}}</span>
+
+  <!-- Gauge de Eficiencia + Top Máquinas (1/3) -->
+  <div class="card-surface p-5 flex flex-col justify-between gap-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Eficiencia de Planta</h2>
+        <p class="text-[11px] text-slate-500">Productividad neta del turno</p>
+      </div>
+      <span class="text-xs font-semibold text-slate-500 tabular-nums">OEE {{printf "%.1f%%" (mul100 .KPIsGlobales.OEEMedio)}}</span>
+    </div>
+
+    <div class="flex flex-col items-center justify-center">
+      <svg viewBox="0 0 200 112" class="w-48 h-28 overflow-visible">
+        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#E6EBF2" stroke-width="14" stroke-linecap="round" />
+        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#005596" stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="251.33" stroke-dashoffset="{{printf "%.2f" .KPIsGlobales.GaugeDashOffset}}" />
+        <text x="100" y="84" text-anchor="middle" class="fill-slate-900 text-2xl font-bold tabular-nums" style="font-size: 26px; font-weight: 700;">
+          {{printf "%.1f%%" (mul100 .KPIsGlobales.ProductividadMedia)}}
+        </text>
+        <text x="100" y="102" text-anchor="middle" class="fill-slate-400" style="font-size: 10px;">
+          Productividad Media
+        </text>
+      </svg>
+    </div>
+
+    <div class="space-y-2 border-t border-slate-100 pt-3">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Rendimiento por Máquina</div>
+      {{if eq (len .TopMaquinas) 0}}
+      <p class="text-xs text-slate-400">Sin máquinas activas con captura.</p>
+      {{else}}
+      {{range .TopMaquinas}}
+      <div>
+        <div class="flex items-center justify-between text-[11px] mb-1">
+          <span class="font-semibold text-slate-700 truncate max-w-[160px]">{{.MaquinaNombre}} <span class="font-normal text-slate-400">· {{.Proceso}}</span></span>
+          <span class="font-bold tabular-nums text-slate-900">{{printf "%.0f%%" .ProductividadPct}}</span>
+        </div>
+        <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full rounded-full {{if eq .Semaforo "verde"}}bg-[#005596]{{else if eq .Semaforo "amarillo"}}bg-amber-400{{else if eq .Semaforo "rojo"}}bg-[#E31E24]{{else}}bg-slate-300{{end}}"
+               style="width: {{.BarWidthPct}}%"></div>
+        </div>
+      </div>
+      {{end}}
+      {{end}}
     </div>
   </div>
 </section>
 
 <!-- Matriz Operador/Máquina x Bloques Horarios -->
-<section class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
-  <div class="px-4 py-2.5 border-b border-zinc-200 flex items-center justify-between bg-zinc-50/60">
-    <div class="flex items-center gap-4 text-xs text-zinc-600">
-      <span class="font-medium text-zinc-900">Matriz de Productividad — {{.Fecha}} ({{.Turno}})</span>
-      <div class="hidden sm:flex items-center gap-3">
-        <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> ≥ 85%</span>
-        <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-amber-400"></span> 70–84%</span>
-        <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-rose-500"></span> &lt; 70%</span>
-        <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-zinc-300"></span> Sin captura</span>
+<section class="card-surface overflow-hidden enter-fade">
+  <div class="px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+    <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+      <span class="font-bold text-slate-900">Matriz de Productividad — {{.Fecha}} (Turno {{.Turno}})</span>
+      <div class="flex items-center gap-3 text-[11px]">
+        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> ≥ 85%</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400"></span> 70–84%</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-[#E31E24]"></span> &lt; 70%</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-slate-300"></span> Sin captura</span>
       </div>
     </div>
-    <span class="text-[11px] text-zinc-500">Click en cualquier bloque para capturar piezas o paros</span>
+    <span class="text-[11px] text-slate-400">Haz clic en cualquier bloque horario para capturar piezas o paros</span>
   </div>
 
   {{if eq (len .Filas) 0}}
-  <div class="p-10 text-center">
-    <p class="text-sm font-medium text-zinc-700">No hay asignaciones registradas para {{.Fecha}} en {{.Turno}} turno.</p>
-    <p class="text-xs text-zinc-500 mt-1">Haz clic en <strong>+ Asignación</strong> para dar de alta un operador, máquina y número de parte.</p>
+  <div class="p-12 text-center">
+    {{if gt .TotalSinFiltro 0}}
+    <p class="text-sm font-semibold text-slate-700">Ninguna línea coincide con los filtros aplicados ({{.TotalSinFiltro}} líneas en el turno).</p>
+    <p class="text-xs text-slate-500 mt-1">Ajusta o limpia los filtros de búsqueda, proceso, supervisor o semáforo.</p>
+    {{else}}
+    <p class="text-sm font-semibold text-slate-700">No hay asignaciones registradas para {{.Fecha}} en {{.Turno}} turno.</p>
+    <p class="text-xs text-slate-500 mt-1">Usa <strong>+ Asignar Línea</strong> o <strong>Copiar Turno</strong> para iniciar la captura.</p>
+    {{end}}
   </div>
   {{else}}
   <div class="overflow-x-auto">
     <table class="min-w-full border-collapse text-xs">
       <thead>
-        <tr class="border-b border-zinc-200 bg-zinc-50 text-[11px] font-medium text-zinc-500">
-          <th class="sticky left-0 z-20 bg-zinc-50 px-3 py-2.5 text-left min-w-[230px] border-r border-zinc-200">
+        <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500">
+          <th class="sticky left-0 z-20 bg-slate-50 px-4 py-3 text-left min-w-[245px] border-r border-slate-200">
             Máquina / Operador / Parte
           </th>
           {{range .Bloques}}
-          <th class="px-2 py-2.5 text-center font-mono whitespace-nowrap border-r border-zinc-100 min-w-[96px]">{{.}}</th>
+          <th class="px-2 py-3 text-center font-mono whitespace-nowrap border-r border-slate-100 min-w-[96px]">{{.}}</th>
           {{end}}
-          <th class="px-3 py-2.5 text-right whitespace-nowrap bg-zinc-100/70 min-w-[115px]">Total Turno</th>
+          <th class="px-4 py-3 text-right whitespace-nowrap bg-slate-100/70 min-w-[120px]">Total Turno</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-zinc-200">
+      <tbody class="divide-y divide-slate-200/80">
         {{range .Filas}}
         {{$asig := .Asignacion}}
-        <tr class="hover:bg-zinc-50/70 transition-colors">
-          <td class="sticky left-0 z-10 bg-white px-3 py-2.5 border-r border-zinc-200 align-top">
+        <tr class="hover:bg-slate-50/60 transition-colors group/row">
+          <td class="sticky left-0 z-10 bg-white px-4 py-3 border-r border-slate-200 align-top">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-zinc-900">{{$asig.MaquinaNombre}}</span>
-              <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">{{$asig.MaquinaProceso}}</span>
+              <span class="font-bold text-slate-900">{{$asig.MaquinaNombre}}</span>
+              <div class="flex items-center gap-1.5">
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq $asig.MaquinaProceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">
+                  {{$asig.MaquinaProceso}}
+                </span>
+                <button type="button"
+                        hx-delete="/asignaciones/{{$asig.ID}}"
+                        hx-include="#filtros-form"
+                        hx-target="#matrix-container"
+                        hx-swap="innerHTML"
+                        hx-confirm="¿Quitar la línea {{$asig.MaquinaNombre}} ({{$asig.OperadorNombre}}) del turno?"
+                        title="Quitar asignación del turno"
+                        class="opacity-0 group-hover/row:opacity-100 transition-opacity text-slate-400 hover:text-[#E31E24] px-1 cursor-pointer">×</button>
+              </div>
             </div>
-            <div class="text-[11px] text-zinc-700 mt-0.5 flex items-center justify-between gap-1.5">
-              <span class="truncate max-w-[165px]" title="{{$asig.OperadorNombre}}">{{$asig.OperadorNumero}} · {{$asig.OperadorNombre}}</span>
+            <div class="text-[11px] text-slate-700 mt-1 flex items-center justify-between gap-1.5">
+              <span class="truncate max-w-[175px]" title="{{$asig.OperadorNombre}}">{{$asig.OperadorNumero}} · {{$asig.OperadorNombre}}</span>
               {{if lt $asig.OperadorExpertise 100}}
-              <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">{{$asig.OperadorExpertise}}%</span>
+              <span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">{{$asig.OperadorExpertise}}%</span>
               {{end}}
             </div>
-            <div class="text-[11px] text-zinc-500 mt-0.5 flex items-center justify-between">
-              <span class="font-mono">{{$asig.ParteCodigo}}</span>
-              <span>
+            <div class="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
+              <span class="font-mono font-medium">{{$asig.ParteCodigo}}</span>
+              <span class="tabular-nums">
                 {{if lt $asig.OperadorExpertise 100}}
                 <strong class="text-amber-700">{{printf "%.1f" $asig.PzHoraMetaAjustada}}</strong>/{{printf "%.0f" $asig.PzHoraEstandar}} pz/h
                 {{else}}
@@ -96,32 +240,32 @@
           </td>
 
           {{range .Celdas}}
-          <td class="p-1 border-r border-zinc-100 align-top">
+          <td class="p-1.5 border-r border-slate-100 align-top">
             <button type="button"
-                    hx-get="/celda/editar?asignacion_id={{$asig.ID}}&bloque={{.Bloque}}&fecha={{$.Fecha}}&turno={{$.Turno}}&granularidad={{$.Granularidad}}"
+                    hx-get="/celda/editar?asignacion_id={{$asig.ID}}&bloque={{.Bloque}}&fecha={{$.Fecha}}&turno={{$.Turno}}&granularidad={{$.Granularidad}}&q={{$.FiltroQuery}}&proceso={{$.FiltroProceso}}&supervisor={{$.FiltroSupervisor}}&estado={{$.FiltroEstado}}"
                     hx-target="#modal-container"
                     hx-swap="innerHTML"
-                    class="w-full rounded-md p-1.5 text-left transition-all cursor-pointer border
+                    class="btn-press w-full rounded-xl p-2 text-left transition-all cursor-pointer border
                            {{if eq .Semaforo "verde"}}border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70
                            {{else if eq .Semaforo "amarillo"}}border-amber-200 bg-amber-50/70 hover:bg-amber-100/70
                            {{else if eq .Semaforo "rojo"}}border-rose-200 bg-rose-50/70 hover:bg-rose-100/70
-                           {{else}}border-zinc-200/80 bg-zinc-50/40 hover:bg-zinc-100{{end}}">
+                           {{else}}border-slate-200/70 bg-slate-50/50 hover:bg-slate-100{{end}}">
               <div class="flex items-center justify-between">
-                <span class="font-semibold text-zinc-900">{{.PzOK}} <span class="font-normal text-[10px] text-zinc-500">ok</span></span>
+                <span class="font-bold text-slate-900 tabular-nums">{{.PzOK}} <span class="font-normal text-[10px] text-slate-500">ok</span></span>
                 <span class="h-2 w-2 rounded-full
                       {{if eq .Semaforo "verde"}}bg-emerald-500
                       {{else if eq .Semaforo "amarillo"}}bg-amber-400
-                      {{else if eq .Semaforo "rojo"}}bg-rose-500
-                      {{else}}bg-zinc-300{{end}}"></span>
+                      {{else if eq .Semaforo "rojo"}}bg-[#E31E24]
+                      {{else}}bg-slate-300{{end}}"></span>
               </div>
-              <div class="mt-0.5 flex items-center justify-between text-[10px] text-zinc-500">
-                <span>Scr: <strong class="{{if gt .PzScrap 0}}text-rose-600{{else}}text-zinc-600{{end}}">{{.PzScrap}}</strong></span>
-                <span class="font-mono font-medium text-zinc-700">
+              <div class="mt-0.5 flex items-center justify-between text-[10px] text-slate-500 tabular-nums">
+                <span>Scr: <strong class="{{if gt .PzScrap 0}}text-[#E31E24]{{else}}text-slate-600{{end}}">{{.PzScrap}}</strong></span>
+                <span class="font-mono font-semibold text-slate-700">
                   {{if .SinDatos}}—{{else}}{{printf "%.0f%%" (mul100 .ProductividadNeta)}}{{end}}
                 </span>
               </div>
               {{if gt .MinutosParoTotal 0}}
-              <div class="mt-0.5 text-[10px] text-amber-700 font-medium">
+              <div class="mt-0.5 text-[10px] text-amber-700 font-semibold tabular-nums">
                 Paro: {{.MinutosParoTotal}}m
               </div>
               {{end}}
@@ -129,15 +273,15 @@
           </td>
           {{end}}
 
-          <td class="px-3 py-2.5 text-right bg-zinc-50/60 align-top">
-            <div class="font-semibold text-zinc-900">{{.TotalPzOK}} pz</div>
-            <div class="text-[11px] text-zinc-500">Scrap: {{.TotalScrap}}</div>
-            <div class="text-[11px] text-zinc-500">{{printf "%.2f" .TotalBrands}} br</div>
-            <div class="mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold
+          <td class="px-4 py-3 text-right bg-slate-50/60 align-top tabular-nums">
+            <div class="font-bold text-slate-900">{{.TotalPzOK}} pz</div>
+            <div class="text-[11px] {{if gt .TotalScrap 0}}text-[#E31E24] font-medium{{else}}text-slate-500{{end}}">Scrap: {{.TotalScrap}}</div>
+            <div class="text-[11px] text-slate-500">{{printf "%.2f" .TotalBrands}} br</div>
+            <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold
                         {{if eq .SemaforoTurno "verde"}}bg-emerald-100 text-emerald-800
                         {{else if eq .SemaforoTurno "amarillo"}}bg-amber-100 text-amber-800
                         {{else if eq .SemaforoTurno "rojo"}}bg-rose-100 text-rose-800
-                        {{else}}bg-zinc-200 text-zinc-600{{end}}">
+                        {{else}}bg-slate-200 text-slate-600{{end}}">
               {{if eq .SemaforoTurno "sin_datos"}}Sin datos{{else}}{{printf "%.1f%%" (mul100 .ProductividadTurno)}}{{end}}
             </div>
           </td>

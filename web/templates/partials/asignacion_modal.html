@@ -1,67 +1,164 @@
 {{define "asignacion_modal.html"}}
-<div id="modal-asignacion" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/50 p-4 backdrop-blur-xs">
-  <div class="w-full max-w-md rounded-xl border border-zinc-200 bg-white shadow-xl overflow-hidden">
-    <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 bg-zinc-50">
-      <h3 class="text-sm font-semibold text-zinc-900">Nueva Asignación de Turno</h3>
-      <button type="button" onclick="document.getElementById('modal-asignacion').classList.add('hidden')"
-              class="rounded-md p-1 text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-700 cursor-pointer">✕</button>
+<div id="modal-asignacion" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden enter-fade">
+    <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 bg-slate-50/70">
+      <div>
+        <h3 class="text-sm font-bold text-slate-900">Asignar Línea al Turno</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Busca por máquina, nómina/nombre o código de parte.</p>
+      </div>
+      <button type="button" onclick="cerrarModalAsignacion()"
+              class="rounded-full p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 cursor-pointer">✕</button>
     </div>
+
     <form hx-post="/asignaciones"
           hx-target="#matrix-container"
           hx-swap="innerHTML"
-          hx-on::after-request="if(event.detail.successful) document.getElementById('modal-asignacion').classList.add('hidden')"
-          class="p-5 space-y-3.5">
-      <input type="hidden" name="fecha" value="{{.Fecha}}" />
-      <input type="hidden" name="turno" value="{{.Turno}}" />
-      <input type="hidden" name="granularidad" value="{{.Granularidad}}" />
+          hx-include="#filtros-form"
+          hx-on::after-request="if(event.detail.successful) cerrarModalAsignacion()"
+          class="p-5 space-y-4">
 
+      <!-- Máquina + filtro rápido de proceso -->
       <div>
-        <label class="block text-xs font-medium text-zinc-700 mb-1">Máquina</label>
-        <select name="maquina_id" required class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs">
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-semibold text-slate-700">1. Máquina</label>
+          <div class="flex items-center gap-1 text-[11px]">
+            <button type="button" onclick="filtrarProcesoMaquina('')" id="pill-maq-all"
+                    class="rounded-full px-2 py-0.5 font-medium bg-[#005596] text-white cursor-pointer">Todas</button>
+            <button type="button" onclick="filtrarProcesoMaquina('Confection')" id="pill-maq-conf"
+                    class="rounded-full px-2 py-0.5 font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">Confection</button>
+            <button type="button" onclick="filtrarProcesoMaquina('Vulcanized')" id="pill-maq-vulk"
+                    class="rounded-full px-2 py-0.5 font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">Vulcanized</button>
+          </div>
+        </div>
+        <input type="text" id="buscar-maq" placeholder="Filtrar máquina (ej. CK UBS1, AK 2)…"
+               oninput="filtrarSelect('select-maq', this.value, procesoMaqFiltro)"
+               class="mb-1.5 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:border-[#005596] focus:outline-none" />
+        <select name="maquina_id" id="select-maq" required onchange="onMaquinaChange()"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#005596] focus:outline-none">
           {{range .Maquinas}}
-          <option value="{{.ID}}">{{.Nombre}} ({{.Proceso}})</option>
+          <option value="{{.ID}}" data-proceso="{{.Proceso}}" data-label="{{.Nombre}} {{.Proceso}}">{{.Nombre}} ({{.Proceso}})</option>
           {{end}}
         </select>
       </div>
 
+      <!-- Operador con buscador por nómina o nombre -->
       <div>
-        <label class="block text-xs font-medium text-zinc-700 mb-1">Operador</label>
-        <select name="operador_id" required class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs">
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">2. Operador</label>
+        <input type="text" id="buscar-op" placeholder="Buscar por nómina o nombre (ej. 32600074 o VERONICA)…"
+               oninput="filtrarSelect('select-op', this.value, '')"
+               class="mb-1.5 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:border-[#005596] focus:outline-none" />
+        <select name="operador_id" id="select-op" required
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#005596] focus:outline-none">
           {{range .Operadores}}
-          <option value="{{.ID}}">{{.NumeroEmpleado}} — {{.Nombre}}{{if lt .PorcentajeExpertise 100}} ({{.PorcentajeExpertise}}%){{end}}</option>
+          <option value="{{.ID}}" data-label="{{.NumeroEmpleado}} {{.Nombre}} {{.CentroCosto}}">
+            {{.NumeroEmpleado}} — {{.Nombre}}{{if lt .PorcentajeExpertise 100}} (Aprendiz {{.PorcentajeExpertise}}%){{end}}
+          </option>
           {{end}}
         </select>
       </div>
 
+      <!-- Número de parte auto-filtrado por proceso -->
       <div>
-        <label class="block text-xs font-medium text-zinc-700 mb-1">Número de Parte</label>
-        <select name="numero_parte_id" required class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs">
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-semibold text-slate-700">3. Número de Parte</label>
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
+            <input type="checkbox" id="chk-auto-parte" checked onchange="onMaquinaChange()" class="accent-[#005596]" />
+            <span>Solo proceso de la máquina</span>
+          </label>
+        </div>
+        <input type="text" id="buscar-parte" placeholder="Buscar código de parte (ej. CK 22/77, EA SPB)…"
+               oninput="filtrarPartes()"
+               class="mb-1.5 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:border-[#005596] focus:outline-none" />
+        <select name="numero_parte_id" id="select-parte" required
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#005596] focus:outline-none">
           {{range .NumerosParte}}
-          <option value="{{.ID}}">{{.Codigo}} ({{printf "%.0f" .PzHoraEstandar}} pz/h · {{.Cavidades}} cav)</option>
+          <option value="{{.ID}}" data-proceso="{{.Proceso}}" data-label="{{.Codigo}} {{.Proceso}}">
+            {{.Codigo}} · {{.Proceso}} ({{printf "%.0f" .PzHoraEstandar}} pz/h · {{.Cavidades}} cav)
+          </option>
           {{end}}
         </select>
       </div>
 
+      <!-- Supervisor -->
       <div>
-        <label class="block text-xs font-medium text-zinc-700 mb-1">Supervisor</label>
-        <select name="supervisor" class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs">
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">4. Supervisor</label>
+        <select name="supervisor"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#005596] focus:outline-none">
           {{range .Supervisores}}
           <option value="{{.}}">{{.}}</option>
           {{end}}
         </select>
       </div>
 
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" onclick="document.getElementById('modal-asignacion').classList.add('hidden')"
-                class="rounded-md border border-zinc-300 px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer">
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="cerrarModalAsignacion()"
+                class="btn-press rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
           Cancelar
         </button>
         <button type="submit"
-                class="rounded-md bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer">
-          Crear Asignación
+                class="btn-press rounded-full bg-[#005596] px-5 py-2 text-xs font-semibold text-white hover:bg-[#00447A] cursor-pointer">
+          Asignar Línea
         </button>
       </div>
     </form>
   </div>
 </div>
+
+<script>
+  let procesoMaqFiltro = '';
+
+  function abrirModalAsignacion() {
+    document.getElementById('modal-asignacion').classList.remove('hidden');
+    onMaquinaChange();
+  }
+  function cerrarModalAsignacion() {
+    document.getElementById('modal-asignacion').classList.add('hidden');
+  }
+  function filtrarProcesoMaquina(proc) {
+    procesoMaqFiltro = proc;
+    const map = { '': 'pill-maq-all', 'Confection': 'pill-maq-conf', 'Vulcanized': 'pill-maq-vulk' };
+    Object.entries(map).forEach(([k, id]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (k === proc) {
+        el.className = 'rounded-full px-2 py-0.5 font-medium bg-[#005596] text-white cursor-pointer';
+      } else {
+        el.className = 'rounded-full px-2 py-0.5 font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer';
+      }
+    });
+    const q = document.getElementById('buscar-maq').value;
+    filtrarSelect('select-maq', q, procesoMaqFiltro);
+    onMaquinaChange();
+  }
+  function filtrarSelect(selectId, query, proceso) {
+    const sel = document.getElementById(selectId);
+    const q = (query || '').trim().toLowerCase();
+    let firstVisible = null;
+    Array.from(sel.options).forEach(opt => {
+      const label = (opt.dataset.label || opt.textContent || '').toLowerCase();
+      const proc = opt.dataset.proceso || '';
+      const okQ = !q || label.includes(q);
+      const okP = !proceso || proc === proceso;
+      const show = okQ && okP;
+      opt.hidden = !show;
+      if (show && !firstVisible) firstVisible = opt;
+    });
+    if (sel.selectedOptions.length === 0 || sel.selectedOptions[0].hidden) {
+      if (firstVisible) sel.value = firstVisible.value;
+    }
+  }
+  function onMaquinaChange() {
+    filtrarPartes();
+  }
+  function filtrarPartes() {
+    const selMaq = document.getElementById('select-maq');
+    const auto = document.getElementById('chk-auto-parte').checked;
+    let proc = '';
+    if (auto && selMaq && selMaq.selectedOptions.length > 0) {
+      proc = selMaq.selectedOptions[0].dataset.proceso || '';
+    }
+    const q = document.getElementById('buscar-parte').value;
+    filtrarSelect('select-parte', q, proc);
+  }
+</script>
 {{end}}

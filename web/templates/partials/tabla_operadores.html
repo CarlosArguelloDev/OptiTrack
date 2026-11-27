@@ -1,58 +1,58 @@
 {{define "tabla_operadores.html"}}
 {{if .ErrorMsg}}
-<div class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">{{.ErrorMsg}}</div>
+<div class="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-[#E31E24]">{{.ErrorMsg}}</div>
 {{end}}
 {{if .SuccessMsg}}
-<div class="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">{{.SuccessMsg}}</div>
+<div class="mb-3 rounded-2xl border border-[#005596]/20 bg-[#EBF3FA] px-4 py-2.5 text-xs font-medium text-[#005596]">{{.SuccessMsg}}</div>
 {{end}}
 
-<div class="rounded-lg border border-zinc-200 bg-white overflow-hidden">
+<div class="card-surface overflow-hidden">
   <div class="overflow-x-auto">
-    <table class="min-w-full divide-y divide-zinc-200 text-xs">
-      <thead class="bg-zinc-50 text-[11px] font-medium text-zinc-500">
+    <table class="min-w-full divide-y divide-slate-200/80 text-xs">
+      <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
         <tr>
-          <th class="px-4 py-2.5 text-left">Nómina</th>
-          <th class="px-4 py-2.5 text-left">Nombre</th>
-          <th class="px-4 py-2.5 text-left">Centro de Costo</th>
-          <th class="px-4 py-2.5 text-left">Expertise (Meta)</th>
-          <th class="px-4 py-2.5 text-right">Acciones</th>
+          <th class="px-4 py-3 text-left">Nómina</th>
+          <th class="px-4 py-3 text-left">Nombre</th>
+          <th class="px-4 py-3 text-left">Centro de Costo</th>
+          <th class="px-4 py-3 text-left">Expertise (Meta)</th>
+          <th class="px-4 py-3 text-right">Acciones</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-zinc-200">
+      <tbody class="divide-y divide-slate-200/70">
         {{if eq (len .Operadores) 0}}
         <tr>
-          <td colspan="5" class="px-4 py-8 text-center text-zinc-500">No se encontraron operadores.</td>
+          <td colspan="5" class="px-4 py-8 text-center text-slate-500">No se encontraron operadores.</td>
         </tr>
         {{end}}
         {{range .Operadores}}
-        <tr class="hover:bg-zinc-50/70">
-          <td class="px-4 py-2.5 font-mono font-medium text-zinc-900">{{.NumeroEmpleado}}</td>
-          <td class="px-4 py-2.5 text-zinc-800">{{.Nombre}}</td>
-          <td class="px-4 py-2.5 text-zinc-500">{{.CentroCosto}}</td>
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="px-4 py-2.5 font-mono font-semibold text-slate-900">{{.NumeroEmpleado}}</td>
+          <td class="px-4 py-2.5 text-slate-800 font-medium">{{.Nombre}}</td>
+          <td class="px-4 py-2.5 text-slate-500">{{.CentroCosto}}</td>
           <td class="px-4 py-2.5">
-            <div class="flex items-center gap-2">
-              <div class="w-20 h-1.5 rounded-full bg-zinc-200 overflow-hidden">
-                <div class="h-full {{if lt .PorcentajeExpertise 100}}bg-amber-500{{else}}bg-emerald-500{{end}}"
+            <div class="flex items-center gap-2.5">
+              <div class="w-24 h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full {{if lt .PorcentajeExpertise 100}}bg-amber-400{{else}}bg-[#005596]{{end}}"
                      style="width: {{.PorcentajeExpertise}}%"></div>
               </div>
-              <span class="font-semibold {{if lt .PorcentajeExpertise 100}}text-amber-700{{else}}text-zinc-800{{end}}">
+              <span class="font-bold tabular-nums {{if lt .PorcentajeExpertise 100}}text-amber-700{{else}}text-slate-800{{end}}">
                 {{.PorcentajeExpertise}}%
               </span>
               {{if lt .PorcentajeExpertise 100}}
-              <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Aprendiz</span>
+              <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Aprendiz</span>
               {{end}}
             </div>
           </td>
-          <td class="px-4 py-2.5 text-right space-x-2 whitespace-nowrap">
+          <td class="px-4 py-2.5 text-right space-x-3 whitespace-nowrap">
             <button type="button"
                     onclick="abrirModalOperador('{{.ID}}', '{{.NumeroEmpleado}}', '{{.Nombre}}', '{{.CentroCosto}}', '{{.PorcentajeExpertise}}')"
-                    class="text-zinc-700 hover:text-zinc-950 font-medium cursor-pointer">Editar</button>
+                    class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
             <button type="button"
-                    hx-delete="/catalogos/operadores/{{.ID}}?q={{$.Query}}"
+                    hx-delete="/catalogos/operadores/{{.ID}}?q={{$.Query}}&nivel={{$.Nivel}}"
                     hx-target="#tabla-operadores"
                     hx-swap="innerHTML"
                     hx-confirm="¿Eliminar al operador {{.Nombre}}?"
-                    class="text-rose-600 hover:text-rose-800 font-medium cursor-pointer">Eliminar</button>
+                    class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
           </td>
         </tr>
         {{end}}
