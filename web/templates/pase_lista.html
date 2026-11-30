@@ -32,30 +32,30 @@
     </header>
 
     <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 space-y-4">
-      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 enter-fade">
-        <div>
-          <h1 class="text-xl font-bold tracking-tight text-slate-900">Pase de Lista</h1>
-          <p class="text-xs text-slate-500">Filtra por Prod_Group, Shift y Cost Center. Ningún trabajador aparece preseleccionado; si tiene falta, elige el motivo.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <input type="date" name="fecha" form="filtros-pase" value="{{.Fecha}}"
-                 class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
-          <select name="turno" form="filtros-pase"
-                  class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
-            <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
-            <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
-          </select>
-          <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
-        </div>
-      </section>
-
       <form id="filtros-pase"
             hx-get="/pase-lista"
+            hx-include="#filtros-pase, [form='filtros-pase']"
             hx-target="#pase-lista-container"
             hx-swap="innerHTML"
-            hx-trigger="change, input from:#pase-q delay:200ms"
+            hx-trigger="change"
             hx-push-url="true">
+        <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 enter-fade">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Pase de Lista</h1>
+            <p class="text-xs text-slate-500">Filtra por Prod_Group, Shift y Cost Center. Ningún trabajador aparece preseleccionado; si tiene falta, elige el motivo.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" name="fecha" value="{{.Fecha}}"
+                   class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
+            <select name="turno"
+                    class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+              <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
+              <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
+              <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
+            </select>
+            <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
+          </div>
+        </section>
       </form>
 
       <!-- Tarjeta Data Grid con Toolbar integrado -->
@@ -77,6 +77,12 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input id="pase-q" type="search" name="q" form="filtros-pase" value="{{.FiltroQuery}}" placeholder="Search..."
+                     hx-get="/pase-lista"
+                     hx-include="#filtros-pase, [form='filtros-pase']"
+                     hx-target="#pase-lista-container"
+                     hx-swap="innerHTML"
+                     hx-trigger="input changed delay:200ms, search"
+                     hx-push-url="true"
                      class="h-8 w-44 sm:w-52 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs focus:border-[#005596] focus:outline-none" />
             </div>
 
@@ -89,7 +95,14 @@
                 <span>Filter</span>
                 <span id="badge-pase-all" class="rounded-full bg-[#EBF3FA] px-1.5 py-0.5 text-[10px] font-bold text-[#005596] hidden">0</span>
               </button>
-              <div id="dg-filter-pase" class="dg-popover hidden absolute right-0 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xl z-40 space-y-3">
+              <div id="dg-filter-pase"
+                   hx-get="/pase-lista"
+                   hx-include="#filtros-pase, [form='filtros-pase']"
+                   hx-target="#pase-lista-container"
+                   hx-swap="innerHTML"
+                   hx-trigger="change"
+                   hx-push-url="true"
+                   class="dg-popover hidden absolute right-0 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xl z-40 space-y-3">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                   <span class="text-xs font-bold text-slate-800">Filtros múltiples</span>
                   <button type="button" onclick="clearPaseFilters()" class="text-[11px] font-semibold text-[#005596] hover:underline cursor-pointer">Limpiar todo</button>

@@ -28,12 +28,26 @@ var CategoriasParo = []models.CategoriaParoOption{
 
 // TiposFalta define los motivos válidos cuando un operador tiene falta en el pase de lista.
 var TiposFalta = []string{
-	"Falta injustificada",
-	"Incapacidad",
-	"Permiso con goce",
-	"Permiso sin goce",
-	"Vacaciones",
-	"Comisión / Capacitación",
+	"0100 - Paro técnico",
+	"0101 - Permiso Sin Goce",
+	"0102 - Comisión de Trabajo",
+	"0103 - Cambio de Turno",
+	"0110 - Permiso Con Goce",
+	"0111 - Omisión de Checada",
+	"0112 - Día Económico",
+	"0114 - Birthday Leave",
+	"0115 - Permiso sindicato",
+	"0116 - Incapacidad interna",
+	"0121 - Tiempo Por Tiempo",
+	"0200 - Vacaciones",
+	"0201 - Permiso Paternidad",
+	"0300 - Ausentismo Injustificado",
+	"0310 - Permiso Horas",
+	"0400 - Home Office",
+	"0402 - Suspensión",
+	"0500 - Enfermedad General",
+	"501 - Riesgo de trabajo",
+	"502 - Maternidad",
 }
 
 // SeniorityGroupsCatalogo lista los niveles de antigüedad de 'Confirmaciones KG'.

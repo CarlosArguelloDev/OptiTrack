@@ -36,37 +36,36 @@
 
     <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 space-y-5">
       <!-- Barra superior de periodo (Fecha / Turno / Bloques) -->
-      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 enter-fade">
-        <div>
-          <h1 class="text-xl font-bold tracking-tight text-slate-900">Dashboard de Máquinas OEE</h1>
-          <p class="text-xs text-slate-500">Comparativa 50/50 Confection &amp; Vulcanized y rendimiento por máquina</p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <input type="date" name="fecha" form="filtros-form" value="{{.Fecha}}"
-                 class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
-          <select name="turno" form="filtros-form"
-                  class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
-            <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
-            <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
-          </select>
-          <select name="granularidad" form="filtros-form"
-                  class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="60m" {{if eq .Granularidad "60m"}}selected{{end}}>Bloques 1 hr</option>
-            <option value="30m" {{if eq .Granularidad "30m"}}selected{{end}}>Bloques 30 min</option>
-          </select>
-          <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
-        </div>
-      </section>
-
-      <!-- Form HTMX que controla los filtros del Dashboard -->
       <form id="filtros-form"
             hx-get="/"
+            hx-include="#filtros-form, [form='filtros-form']"
             hx-target="#matrix-container"
             hx-swap="innerHTML"
-            hx-trigger="change, input from:#filtro-q delay:250ms"
+            hx-trigger="change"
             hx-push-url="true">
+        <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 enter-fade">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Dashboard de Máquinas OEE</h1>
+            <p class="text-xs text-slate-500">Comparativa 50/50 Confection &amp; Vulcanized y rendimiento por máquina</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" name="fecha" value="{{.Fecha}}"
+                   class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
+            <select name="turno"
+                    class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+              <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
+              <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
+              <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
+            </select>
+            <select name="granularidad"
+                    class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+              <option value="60m" {{if eq .Granularidad "60m"}}selected{{end}}>Bloques 1 hr</option>
+              <option value="30m" {{if eq .Granularidad "30m"}}selected{{end}}>Bloques 30 min</option>
+            </select>
+            <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
+          </div>
+        </section>
       </form>
 
       <div id="matrix-container">

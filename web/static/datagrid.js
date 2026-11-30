@@ -22,13 +22,17 @@
   }
 
   function initGrid(root) {
-    if (!root || root.dataset.dgInit === '1') return;
-    root.dataset.dgInit = '1';
+    if (!root) return;
 
     const table = root.querySelector('table');
     if (!table) return;
+    if (root.dataset.dgInit === '1' && table.dataset.dgTableInit === '1') return;
+
     const tbody = table.querySelector('tbody');
     if (!tbody) return;
+
+    root.dataset.dgInit = '1';
+    table.dataset.dgTableInit = '1';
 
     const dataRows = Array.from(tbody.querySelectorAll('tr[data-row]'));
     const headers = Array.from(table.querySelectorAll('thead th'));
@@ -47,7 +51,7 @@
 
     // Inject ⋮ menu button in headers with data-col
     headers.forEach((th, idx) => {
-      if (!th.hasAttribute('data-col')) return;
+      if (!th.hasAttribute('data-col') || th.querySelector('.dg-col-btn')) return;
       th.classList.add('dg-th');
       const labelText = th.getAttribute('data-col');
       const wrap = document.createElement('div');
@@ -130,23 +134,30 @@
 
     // Export CSV button
     const exportBtn = root.querySelector('.dg-export');
-    if (exportBtn) {
+    if (exportBtn && exportBtn.dataset.dgToolbarBound !== '1') {
+      exportBtn.dataset.dgToolbarBound = '1';
       exportBtn.addEventListener('click', () => exportCSV(root));
     }
 
     // Reset columns / grouping chip
     const clearGroupBtn = root.querySelector('.dg-clear-group');
-    if (clearGroupBtn) {
+    if (clearGroupBtn && clearGroupBtn.dataset.dgToolbarBound !== '1') {
+      clearGroupBtn.dataset.dgToolbarBound = '1';
       clearGroupBtn.addEventListener('click', () => {
-        state.groupCol = -1;
-        state.collapsedGroups.clear();
+        const s = states.get(root);
+        if (!s) return;
+        s.groupCol = -1;
+        s.collapsedGroups.clear();
         renderGrid(root);
       });
     }
     const resetColsBtn = root.querySelector('.dg-reset-cols');
-    if (resetColsBtn) {
+    if (resetColsBtn && resetColsBtn.dataset.dgToolbarBound !== '1') {
+      resetColsBtn.dataset.dgToolbarBound = '1';
       resetColsBtn.addEventListener('click', () => {
-        state.hiddenCols.clear();
+        const s = states.get(root);
+        if (!s) return;
+        s.hiddenCols.clear();
         renderGrid(root);
       });
     }
