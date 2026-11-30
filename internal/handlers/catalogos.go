@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"optitrack/internal/kpi"
 	"optitrack/internal/models"
 	"optitrack/internal/repository"
 )
@@ -24,20 +25,21 @@ func NewCatalogosHandler(repo *repository.Repository, tmpl *template.Template) *
 }
 
 type operadoresVM struct {
-	ActiveTab       string
-	Query           string
-	Nivel           string
-	ProdGroup       string
-	Shift           string
-	CostCenter      string
-	Seniority       string
-	ProdGroups      []string
-	Shifts          []string
-	CostCenters     []string
-	SeniorityGroups []string
-	ErrorMsg        string
-	SuccessMsg      string
-	Operadores      []models.Operador
+	ActiveTab        string
+	Query            string
+	Nivel            string
+	ProdGroup        string
+	Shift            string
+	CostCenter       string
+	Seniority        string
+	ProdGroups       []string
+	Shifts           []string
+	CostCenters      []string
+	SeniorityGroups  []string
+	SeniorityOptions []string
+	ErrorMsg         string
+	SuccessMsg       string
+	Operadores       []models.Operador
 }
 
 type maquinasVM struct {
@@ -169,20 +171,21 @@ func (h *CatalogosHandler) renderOperadores(w http.ResponseWriter, r *http.Reque
 	}
 
 	vm := operadoresVM{
-		ActiveTab:       "operadores",
-		Query:           q,
-		Nivel:           nivel,
-		ProdGroup:       pg,
-		Shift:           sh,
-		CostCenter:      cc,
-		Seniority:       sen,
-		ProdGroups:      sortedSetKeys(pgSet),
-		Shifts:          sortedSetKeys(shSet),
-		CostCenters:     sortedSetKeys(ccSet),
-		SeniorityGroups: sortedSetKeys(senSet),
-		ErrorMsg:        errMsg,
-		SuccessMsg:      okMsg,
-		Operadores:      filtered,
+		ActiveTab:        "operadores",
+		Query:            q,
+		Nivel:            nivel,
+		ProdGroup:        pg,
+		Shift:            sh,
+		CostCenter:       cc,
+		Seniority:        sen,
+		ProdGroups:       sortedSetKeys(pgSet),
+		Shifts:           sortedSetKeys(shSet),
+		CostCenters:      sortedSetKeys(ccSet),
+		SeniorityGroups:  sortedSetKeys(senSet),
+		SeniorityOptions: kpi.SeniorityGroupsCatalogo,
+		ErrorMsg:         errMsg,
+		SuccessMsg:       okMsg,
+		Operadores:       filtered,
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "tabla-operadores" {

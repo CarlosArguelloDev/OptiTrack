@@ -81,10 +81,21 @@ func Migrate(conn *sql.DB) error {
 		return fmt.Errorf("verificando columna asistencia: %w", err)
 	}
 	if !hasAsist {
-		if _, err := conn.Exec(`ALTER TABLE asignaciones_turno ADD COLUMN asistencia TEXT NOT NULL DEFAULT 'presente';`); err != nil {
+		if _, err := conn.Exec(`ALTER TABLE asignaciones_turno ADD COLUMN asistencia TEXT NOT NULL DEFAULT '';`); err != nil {
 			return fmt.Errorf("agregando columna asistencia: %w", err)
 		}
 	}
+	hasTipoFalta, err := columnExists(conn, "asignaciones_turno", "tipo_falta")
+	if err != nil {
+		return fmt.Errorf("verificando columna tipo_falta: %w", err)
+	}
+	if !hasTipoFalta {
+		if _, err := conn.Exec(`ALTER TABLE asignaciones_turno ADD COLUMN tipo_falta TEXT NOT NULL DEFAULT '';`); err != nil {
+			return fmt.Errorf("agregando columna tipo_falta: %w", err)
+		}
+	}
+	// Convertir 'permiso' previo a falta con tipo_falta='Permiso' si existiera
+	_, _ = conn.Exec(`UPDATE asignaciones_turno SET asistencia = 'falta', tipo_falta = 'Permiso con goce' WHERE asistencia = 'permiso';`)
 	return nil
 }
 

@@ -35,8 +35,8 @@
       <section class="flex flex-col gap-3 enter-fade">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h1 class="text-xl font-bold tracking-tight text-slate-900">Pase de Lista Rápido</h1>
-            <p class="text-xs text-slate-500">Filtra por Prod_Group, Shift o Cost Center, ajusta el expertise (40/60/80/100%) y marca asistencia en 1 clic.</p>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Pase de Lista</h1>
+            <p class="text-xs text-slate-500">Usa los selectores múltiples para filtrar rápido. Ningún trabajador aparece preseleccionado; si tiene falta, elige el motivo.</p>
           </div>
           <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
         </div>
@@ -49,39 +49,82 @@
               hx-push-url="true"
               class="flex flex-wrap items-center gap-2">
           <input id="pase-q" type="search" name="q" value="{{.FiltroQuery}}" placeholder="Buscar nómina o nombre…"
-                 class="h-9 w-56 rounded-full border border-slate-200 bg-white px-3.5 text-xs focus:border-[#005596] focus:outline-none" />
+                 class="h-9 w-52 rounded-full border border-slate-200 bg-white px-3.5 text-xs focus:border-[#005596] focus:outline-none" />
 
-          <select name="prod_group"
-                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="">Prod_Group (Todos)</option>
-            {{range .ProdGroups}}
-            <option value="{{.}}" {{if eq $.FiltroProdGroup .}}selected{{end}}>{{.}}</option>
-            {{end}}
-          </select>
+          <!-- Multi-select Combobox: Prod_Group -->
+          <div class="relative ms-box">
+            <button type="button" onclick="toggleCombo('combo-pg')"
+                    class="h-9 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-[#005596] cursor-pointer">
+              <span>Prod_Group</span>
+              <span id="badge-pg" class="rounded-full bg-[#EBF3FA] px-1.5 py-0.5 text-[10px] font-bold text-[#005596] {{if eq (len .FiltroProdGroups) 0}}hidden{{end}}">{{len .FiltroProdGroups}}</span>
+              <span class="text-slate-400">▾</span>
+            </button>
+            <div id="combo-pg" class="ms-menu hidden absolute left-0 mt-1.5 w-60 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl z-40">
+              <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
+                <span class="text-[11px] font-semibold text-slate-500">Seleccionar Prod_Group</span>
+                <button type="button" onclick="clearCombo('combo-pg','badge-pg')" class="text-[11px] font-semibold text-[#005596] hover:underline cursor-pointer">Limpiar</button>
+              </div>
+              <div class="max-h-52 overflow-y-auto space-y-1">
+                {{range .ProdGroups}}
+                <label class="flex items-center gap-2 rounded-lg px-2 py-1 text-xs hover:bg-slate-50 cursor-pointer">
+                  <input type="checkbox" name="prod_group" value="{{.}}" {{if inSlice $.FiltroProdGroups .}}checked{{end}}
+                         onchange="updateBadge('combo-pg','badge-pg')" class="accent-[#005596]" />
+                  <span>{{.}}</span>
+                </label>
+                {{end}}
+              </div>
+            </div>
+          </div>
 
-          <select name="shift"
-                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="">Shift (Todos)</option>
-            {{range .Shifts}}
-            <option value="{{.}}" {{if eq $.FiltroShift .}}selected{{end}}>Shift {{.}}</option>
-            {{end}}
-          </select>
+          <!-- Multi-select Combobox: Shift -->
+          <div class="relative ms-box">
+            <button type="button" onclick="toggleCombo('combo-sh')"
+                    class="h-9 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-[#005596] cursor-pointer">
+              <span>Shift</span>
+              <span id="badge-sh" class="rounded-full bg-[#EBF3FA] px-1.5 py-0.5 text-[10px] font-bold text-[#005596] {{if eq (len .FiltroShifts) 0}}hidden{{end}}">{{len .FiltroShifts}}</span>
+              <span class="text-slate-400">▾</span>
+            </button>
+            <div id="combo-sh" class="ms-menu hidden absolute left-0 mt-1.5 w-44 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl z-40">
+              <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
+                <span class="text-[11px] font-semibold text-slate-500">Shifts</span>
+                <button type="button" onclick="clearCombo('combo-sh','badge-sh')" class="text-[11px] font-semibold text-[#005596] hover:underline cursor-pointer">Limpiar</button>
+              </div>
+              <div class="max-h-48 overflow-y-auto space-y-1">
+                {{range .Shifts}}
+                <label class="flex items-center gap-2 rounded-lg px-2 py-1 text-xs hover:bg-slate-50 cursor-pointer">
+                  <input type="checkbox" name="shift" value="{{.}}" {{if inSlice $.FiltroShifts .}}checked{{end}}
+                         onchange="updateBadge('combo-sh','badge-sh')" class="accent-[#005596]" />
+                  <span>Shift {{.}}</span>
+                </label>
+                {{end}}
+              </div>
+            </div>
+          </div>
 
-          <select name="cost_center"
-                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="">Cost Center (Todos)</option>
-            {{range .CostCenters}}
-            <option value="{{.}}" {{if eq $.FiltroCostCenter .}}selected{{end}}>{{.}}</option>
-            {{end}}
-          </select>
-
-          <select name="seniority"
-                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="">Seniority (Todos)</option>
-            {{range .SeniorityGroups}}
-            <option value="{{.}}" {{if eq $.FiltroSeniority .}}selected{{end}}>{{.}}</option>
-            {{end}}
-          </select>
+          <!-- Multi-select Combobox: Cost Center -->
+          <div class="relative ms-box">
+            <button type="button" onclick="toggleCombo('combo-cc')"
+                    class="h-9 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-[#005596] cursor-pointer">
+              <span>Cost Center</span>
+              <span id="badge-cc" class="rounded-full bg-[#EBF3FA] px-1.5 py-0.5 text-[10px] font-bold text-[#005596] {{if eq (len .FiltroCostCenters) 0}}hidden{{end}}">{{len .FiltroCostCenters}}</span>
+              <span class="text-slate-400">▾</span>
+            </button>
+            <div id="combo-cc" class="ms-menu hidden absolute left-0 mt-1.5 w-60 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl z-40">
+              <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
+                <span class="text-[11px] font-semibold text-slate-500">Cost Center</span>
+                <button type="button" onclick="clearCombo('combo-cc','badge-cc')" class="text-[11px] font-semibold text-[#005596] hover:underline cursor-pointer">Limpiar</button>
+              </div>
+              <div class="max-h-48 overflow-y-auto space-y-1">
+                {{range .CostCenters}}
+                <label class="flex items-center gap-2 rounded-lg px-2 py-1 text-xs hover:bg-slate-50 cursor-pointer">
+                  <input type="checkbox" name="cost_center" value="{{.}}" {{if inSlice $.FiltroCostCenters .}}checked{{end}}
+                         onchange="updateBadge('combo-cc','badge-cc')" class="accent-[#005596]" />
+                  <span>{{.}}</span>
+                </label>
+                {{end}}
+              </div>
+            </div>
+          </div>
 
           <input type="date" name="fecha" value="{{.Fecha}}"
                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
@@ -100,5 +143,34 @@
       </div>
     </main>
   </div>
+
+  <script>
+    function toggleCombo(id) {
+      const target = document.getElementById(id);
+      document.querySelectorAll('.ms-menu').forEach(el => {
+        if (el.id !== id) el.classList.add('hidden');
+      });
+      target.classList.toggle('hidden');
+    }
+    function updateBadge(comboId, badgeId) {
+      const n = document.querySelectorAll('#' + comboId + ' input[type="checkbox"]:checked').length;
+      const b = document.getElementById(badgeId);
+      b.textContent = n;
+      b.classList.toggle('hidden', n === 0);
+    }
+    function clearCombo(comboId, badgeId) {
+      document.querySelectorAll('#' + comboId + ' input[type="checkbox"]').forEach(cb => cb.checked = false);
+      updateBadge(comboId, badgeId);
+      htmx.trigger(document.getElementById('filtros-pase'), 'change');
+    }
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.ms-box')) {
+        document.querySelectorAll('.ms-menu').forEach(el => el.classList.add('hidden'));
+      }
+    });
+    function toggleFaltaBox(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+  </script>
 </body>
 </html>

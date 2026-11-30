@@ -27,6 +27,14 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 	funcs := template.FuncMap{
 		"mul100":  func(v float64) float64 { return v * 100.0 },
 		"slice40": func() []int { return []int{40, 60, 80, 100} },
+		"inSlice": func(items []string, target string) bool {
+			for _, it := range items {
+				if it == target {
+					return true
+				}
+			}
+			return false
+		},
 	}
 	tmpl, err := template.New("root").Funcs(funcs).ParseFS(
 		templateFS,
@@ -52,10 +60,9 @@ type filtroDashboard struct {
 	Proceso      string
 	Supervisor   string
 	Estado       string
-	ProdGroup    string
-	Shift        string
-	CostCenter   string
-	Seniority    string
+	ProdGroups   []string
+	Shifts       []string
+	CostCenters  []string
 }
 
 // ServeDashboard arma el dashboard 50/50 (Confection y Vulcanized), estado por máquina y pase de lista.
@@ -100,7 +107,7 @@ func (h *DashboardHandler) ServePaseLista(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// SetAsistencia actualiza en 1 clic el estado de pase de lista (presente, falta, permiso).
+// SetAsistencia actualiza en 1 clic el estado de pase de lista (presente o falta + tipo_falta).
 func (h *DashboardHandler) SetAsistencia(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -112,8 +119,9 @@ func (h *DashboardHandler) SetAsistencia(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	asist := strings.TrimSpace(r.FormValue("asistencia"))
-	if err := h.repo.UpdateAsignacionAsistencia(r.Context(), id, asist); err != nil {
-		http.Error(w, "Error actualizando asistencia: "+err.Error(), http.StatusBadRequest)
+	tipoFalta := strings.TrimSpace(r.FormValue("tipo_falta"))
+	if err := h.repo.UpdateAsignacionAsistencia(r.Context(), id, asist, tipoFalta); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	f := parseFiltrosFromForm(r)
@@ -134,8 +142,13 @@ func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request
 	maqID, err2 := strconv.ParseInt(r.FormValue("maquina_id"), 10, 64)
 	npID, err3 := strconv.ParseInt(r.FormValue("numero_parte_id"), 10, 64)
 	asist := strings.TrimSpace(r.FormValue("asistencia"))
+	tipoFalta := strings.TrimSpace(r.FormValue("tipo_falta"))
 	if err1 != nil || err2 != nil || err3 != nil || opID <= 0 || maqID <= 0 || npID <= 0 {
 		http.Error(w, "Selecciona operador, máquina y número de parte válidos", http.StatusBadRequest)
+		return
+	}
+	if asist == "falta" && tipoFalta == "" {
+		http.Error(w, "Debes elegir el tipo de falta", http.StatusBadRequest)
 		return
 	}
 	asig := models.AsignacionTurno{
@@ -143,6 +156,7 @@ func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request
 		Turno:         f.Turno,
 		Supervisor:    strings.TrimSpace(r.FormValue("supervisor")),
 		Asistencia:    asist,
+		TipoFalta:     tipoFalta,
 		OperadorID:    opID,
 		MaquinaID:     maqID,
 		NumeroParteID: npID,
@@ -456,6 +470,10 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 	maquinasEstado := make([]models.MaquinaEstadoRow, 0, len(asignaciones))
 	asigPorOperador := make(map[int64]*models.AsignacionDetalle, len(asignaciones))
 
+	pgFilter := toSet(f.ProdGroups)
+	shFilter := toSet(f.Shifts)
+	ccFilter := toSet(f.CostCenters)
+
 	for _, asig := range asignaciones {
 		aCopy := asig
 		aCopy.PzHoraMetaAjustada = kpi.MetaAjustadaPorExpertise(aCopy.PzHoraEstandar, aCopy.OperadorExpertise)
@@ -469,16 +487,13 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		if f.Supervisor != "" && !strings.EqualFold(strings.TrimSpace(asig.Supervisor), f.Supervisor) {
 			continue
 		}
-		if f.ProdGroup != "" && asig.OperadorProdGroup != f.ProdGroup {
+		if len(pgFilter) > 0 && !pgFilter[asig.OperadorProdGroup] {
 			continue
 		}
-		if f.Shift != "" && asig.OperadorShift != f.Shift {
+		if len(shFilter) > 0 && !shFilter[asig.OperadorShift] {
 			continue
 		}
-		if f.CostCenter != "" && asig.OperadorCostCenter != f.CostCenter {
-			continue
-		}
-		if f.Seniority != "" && asig.OperadorSeniority != f.Seniority {
+		if len(ccFilter) > 0 && !ccFilter[asig.OperadorCostCenter] {
 			continue
 		}
 		if qLower != "" {
@@ -712,7 +727,7 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		return models.DashboardData{}, err
 	}
 
-	pgSet, shSet, ccSet, senSet := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
+	pgSet, shSet, ccSet := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
 	paseLista := make([]models.PaseListaItem, 0, len(operadores))
 	for _, op := range operadores {
 		if op.ProdGroup != "" {
@@ -724,20 +739,14 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		if op.CostCenter != "" {
 			ccSet[op.CostCenter] = struct{}{}
 		}
-		if op.SeniorityGroup != "" {
-			senSet[op.SeniorityGroup] = struct{}{}
-		}
 
-		if f.ProdGroup != "" && op.ProdGroup != f.ProdGroup {
+		if len(pgFilter) > 0 && !pgFilter[op.ProdGroup] {
 			continue
 		}
-		if f.Shift != "" && op.Shift != f.Shift {
+		if len(shFilter) > 0 && !shFilter[op.Shift] {
 			continue
 		}
-		if f.CostCenter != "" && op.CostCenter != f.CostCenter {
-			continue
-		}
-		if f.Seniority != "" && op.SeniorityGroup != f.Seniority {
+		if len(ccFilter) > 0 && !ccFilter[op.CostCenter] {
 			continue
 		}
 		if qLower != "" {
@@ -753,37 +762,36 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 	}
 
 	return models.DashboardData{
-		Fecha:            f.Fecha,
-		Turno:            f.Turno,
-		Granularidad:     f.Granularidad,
-		FiltroQuery:      f.Query,
-		FiltroProceso:    f.Proceso,
-		FiltroSupervisor: f.Supervisor,
-		FiltroEstado:     f.Estado,
-		FiltroProdGroup:  f.ProdGroup,
-		FiltroShift:      f.Shift,
-		FiltroCostCenter: f.CostCenter,
-		FiltroSeniority:  f.Seniority,
-		Bloques:          bloques,
-		Filas:            filas,
-		MaquinasEstado:   maquinasEstado,
-		Confection:       confResumen,
-		Vulcanized:       vulkResumen,
-		PaseLista:        paseLista,
-		ProdGroups:       sortedKeys(pgSet),
-		Shifts:           sortedKeys(shSet),
-		CostCenters:      sortedKeys(ccSet),
-		SeniorityGroups:  sortedKeys(senSet),
-		TotalSinFiltro:   len(asignaciones),
-		GraficaBloques:   grafica,
-		TopMaquinas:      top,
-		MensajeFlash:     flash,
-		KPIsGlobales:     globales,
-		Operadores:       operadores,
-		Maquinas:         maquinas,
-		NumerosParte:     partes,
-		CategoriasParo:   kpi.CategoriasParo,
-		Supervisores:     kpi.SupervisoresCatalogo,
+		Fecha:             f.Fecha,
+		Turno:             f.Turno,
+		Granularidad:      f.Granularidad,
+		FiltroQuery:       f.Query,
+		FiltroProceso:     f.Proceso,
+		FiltroSupervisor:  f.Supervisor,
+		FiltroEstado:      f.Estado,
+		FiltroProdGroups:  f.ProdGroups,
+		FiltroShifts:      f.Shifts,
+		FiltroCostCenters: f.CostCenters,
+		TiposFalta:        kpi.TiposFalta,
+		Bloques:           bloques,
+		Filas:             filas,
+		MaquinasEstado:    maquinasEstado,
+		Confection:        confResumen,
+		Vulcanized:        vulkResumen,
+		PaseLista:         paseLista,
+		ProdGroups:        sortedKeys(pgSet),
+		Shifts:            sortedKeys(shSet),
+		CostCenters:       sortedKeys(ccSet),
+		TotalSinFiltro:    len(asignaciones),
+		GraficaBloques:    grafica,
+		TopMaquinas:       top,
+		MensajeFlash:      flash,
+		KPIsGlobales:      globales,
+		Operadores:        operadores,
+		Maquinas:          maquinas,
+		NumerosParte:      partes,
+		CategoriasParo:    kpi.CategoriasParo,
+		Supervisores:      kpi.SupervisoresCatalogo,
 	}, nil
 }
 
@@ -849,19 +857,20 @@ func parseFiltros(r *http.Request) filtroDashboard {
 	return normalizeFiltros(
 		q.Get("fecha"), q.Get("turno"), q.Get("granularidad"),
 		q.Get("q"), q.Get("proceso"), q.Get("supervisor"), q.Get("estado"),
-		q.Get("prod_group"), q.Get("shift"), q.Get("cost_center"), q.Get("seniority"),
+		q["prod_group"], q["shift"], q["cost_center"],
 	)
 }
 
 func parseFiltrosFromForm(r *http.Request) filtroDashboard {
+	_ = r.ParseForm()
 	return normalizeFiltros(
 		r.FormValue("fecha"), r.FormValue("turno"), r.FormValue("granularidad"),
 		r.FormValue("q"), r.FormValue("proceso"), r.FormValue("supervisor"), r.FormValue("estado"),
-		r.FormValue("prod_group"), r.FormValue("shift"), r.FormValue("cost_center"), r.FormValue("seniority"),
+		r.Form["prod_group"], r.Form["shift"], r.Form["cost_center"],
 	)
 }
 
-func normalizeFiltros(fecha, turno, granularidad, query, proceso, supervisor, estado, prodGroup, shift, costCenter, seniority string) filtroDashboard {
+func normalizeFiltros(fecha, turno, granularidad, query, proceso, supervisor, estado string, prodGroups, shifts, costCenters []string) filtroDashboard {
 	fecha = strings.TrimSpace(fecha)
 	if fecha == "" {
 		fecha = time.Now().Format("2006-01-02")
@@ -888,9 +897,29 @@ func normalizeFiltros(fecha, turno, granularidad, query, proceso, supervisor, es
 		Proceso:      proceso,
 		Supervisor:   strings.TrimSpace(supervisor),
 		Estado:       estado,
-		ProdGroup:    strings.TrimSpace(prodGroup),
-		Shift:        strings.TrimSpace(shift),
-		CostCenter:   strings.TrimSpace(costCenter),
-		Seniority:    strings.TrimSpace(seniority),
+		ProdGroups:   cleanSlice(prodGroups),
+		Shifts:       cleanSlice(shifts),
+		CostCenters:  cleanSlice(costCenters),
 	}
+}
+
+func cleanSlice(in []string) []string {
+	var out []string
+	for _, s := range in {
+		if t := strings.TrimSpace(s); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func toSet(in []string) map[string]bool {
+	if len(in) == 0 {
+		return nil
+	}
+	m := make(map[string]bool, len(in))
+	for _, s := range in {
+		m[s] = true
+	}
+	return m
 }

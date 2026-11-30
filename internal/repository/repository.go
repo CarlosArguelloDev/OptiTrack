@@ -323,31 +323,45 @@ func translateSQLiteErr(err error, action string) error {
 // CreateAsignacion registra una asignación / pase de lista de turno.
 func (r *Repository) CreateAsignacion(ctx context.Context, a models.AsignacionTurno) (int64, error) {
 	asist := a.Asistencia
-	if asist != "presente" && asist != "falta" && asist != "permiso" {
-		asist = "presente"
+	if asist != "" && asist != "presente" && asist != "falta" {
+		asist = ""
+	}
+	tipoFalta := strings.TrimSpace(a.TipoFalta)
+	if asist != "falta" {
+		tipoFalta = ""
 	}
 	const q = `
-INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, operador_id, maquina_id, numero_parte_id)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(fecha, turno, maquina_id, operador_id) DO UPDATE SET
 	supervisor = excluded.supervisor,
 	asistencia = excluded.asistencia,
+	tipo_falta = excluded.tipo_falta,
 	numero_parte_id = excluded.numero_parte_id
 RETURNING id;`
 	var id int64
-	err := r.db.QueryRowContext(ctx, q, a.Fecha, a.Turno, a.Supervisor, asist, a.OperadorID, a.MaquinaID, a.NumeroParteID).Scan(&id)
+	err := r.db.QueryRowContext(ctx, q, a.Fecha, a.Turno, a.Supervisor, asist, tipoFalta, a.OperadorID, a.MaquinaID, a.NumeroParteID).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("creando asignacion: %w", err)
 	}
 	return id, nil
 }
 
-// UpdateAsignacionAsistencia actualiza el estado de pase de lista (presente, falta, permiso).
-func (r *Repository) UpdateAsignacionAsistencia(ctx context.Context, id int64, asistencia string) error {
-	if asistencia != "presente" && asistencia != "falta" && asistencia != "permiso" {
+// UpdateAsignacionAsistencia actualiza el estado de pase de lista (presente o falta + tipo_falta).
+func (r *Repository) UpdateAsignacionAsistencia(ctx context.Context, id int64, asistencia, tipoFalta string) error {
+	asistencia = strings.TrimSpace(asistencia)
+	tipoFalta = strings.TrimSpace(tipoFalta)
+	switch asistencia {
+	case "presente":
+		tipoFalta = ""
+	case "falta":
+		if tipoFalta == "" {
+			return fmt.Errorf("debe seleccionar un tipo de falta")
+		}
+	default:
 		return fmt.Errorf("asistencia inválida: %q", asistencia)
 	}
-	_, err := r.db.ExecContext(ctx, `UPDATE asignaciones_turno SET asistencia = ? WHERE id = ?;`, asistencia, id)
+	_, err := r.db.ExecContext(ctx, `UPDATE asignaciones_turno SET asistencia = ?, tipo_falta = ? WHERE id = ?;`, asistencia, tipoFalta, id)
 	return translateSQLiteErr(err, "actualizando asistencia")
 }
 
@@ -355,7 +369,7 @@ func (r *Repository) UpdateAsignacionAsistencia(ctx context.Context, id int64, a
 func (r *Repository) GetAsignacionesConDetalles(ctx context.Context, fecha, turno string) ([]models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
 	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
 	m.nombre, m.proceso,
 	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
@@ -375,7 +389,7 @@ ORDER BY m.proceso ASC, m.nombre ASC, o.nombre ASC;`
 	for rows.Next() {
 		var d models.AsignacionDetalle
 		if err := rows.Scan(
-			&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
+			&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.TipoFalta, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
 			&d.OperadorNumero, &d.OperadorNombre, &d.OperadorExpertise, &d.OperadorProdGroup, &d.OperadorShift, &d.OperadorCostCenter, &d.OperadorSeniority, &d.CentroCosto,
 			&d.MaquinaNombre, &d.MaquinaProceso,
 			&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,
@@ -498,7 +512,7 @@ func (r *Repository) DeleteRegistroParo(ctx context.Context, id int64) error {
 func (r *Repository) GetAsignacionPorID(ctx context.Context, id int64) (models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
 	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
 	m.nombre, m.proceso,
 	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
@@ -509,7 +523,7 @@ JOIN numeros_parte np ON np.id = a.numero_parte_id
 WHERE a.id = ?;`
 	var d models.AsignacionDetalle
 	err := r.db.QueryRowContext(ctx, q, id).Scan(
-		&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
+		&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.TipoFalta, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
 		&d.OperadorNumero, &d.OperadorNombre, &d.OperadorExpertise, &d.OperadorProdGroup, &d.OperadorShift, &d.OperadorCostCenter, &d.OperadorSeniority, &d.CentroCosto,
 		&d.MaquinaNombre, &d.MaquinaProceso,
 		&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,

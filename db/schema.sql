@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS asignaciones_turno (
     fecha TEXT NOT NULL, -- Formato ISO YYYY-MM-DD
     turno TEXT NOT NULL CHECK (turno IN ('1er', '2do', '3er')),
     supervisor TEXT NOT NULL DEFAULT '',
-    asistencia TEXT NOT NULL DEFAULT 'presente' CHECK (asistencia IN ('presente', 'falta', 'permiso')),
+    asistencia TEXT NOT NULL DEFAULT '' CHECK (asistencia IN ('', 'presente', 'falta')),
+    tipo_falta TEXT NOT NULL DEFAULT '',
     operador_id INTEGER NOT NULL,
     maquina_id INTEGER NOT NULL,
     numero_parte_id INTEGER NOT NULL,

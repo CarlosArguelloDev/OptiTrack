@@ -43,7 +43,8 @@ type AsignacionTurno struct {
 	Fecha         string `json:"fecha"`
 	Turno         string `json:"turno"`
 	Supervisor    string `json:"supervisor"`
-	Asistencia    string `json:"asistencia"` // presente, falta, permiso
+	Asistencia    string `json:"asistencia"` // "", presente, falta
+	TipoFalta     string `json:"tipo_falta"`
 	OperadorID    int64  `json:"operador_id"`
 	MaquinaID     int64  `json:"maquina_id"`
 	NumeroParteID int64  `json:"numero_parte_id"`
@@ -210,35 +211,34 @@ type PaseListaItem struct {
 
 // DashboardData contiene todo el estado necesario para renderizar el dashboard.
 type DashboardData struct {
-	Fecha            string                `json:"fecha"`
-	Turno            string                `json:"turno"`
-	Granularidad     string                `json:"granularidad"` // "60m" o "30m"
-	FiltroQuery      string                `json:"filtro_query"`
-	FiltroProceso    string                `json:"filtro_proceso"`
-	FiltroSupervisor string                `json:"filtro_supervisor"`
-	FiltroEstado     string                `json:"filtro_estado"`
-	FiltroProdGroup  string                `json:"filtro_prod_group"`
-	FiltroShift      string                `json:"filtro_shift"`
-	FiltroCostCenter string                `json:"filtro_cost_center"`
-	FiltroSeniority  string                `json:"filtro_seniority"`
-	Bloques          []string              `json:"bloques"`
-	Filas            []FilaMatriz          `json:"filas"`
-	MaquinasEstado   []MaquinaEstadoRow    `json:"maquinas_estado"`
-	Confection       ProcesoResumen        `json:"confection"`
-	Vulcanized       ProcesoResumen        `json:"vulcanized"`
-	PaseLista        []PaseListaItem       `json:"pase_lista"`
-	ProdGroups       []string              `json:"prod_groups"`
-	Shifts           []string              `json:"shifts"`
-	CostCenters      []string              `json:"cost_centers"`
-	SeniorityGroups  []string              `json:"seniority_groups"`
-	TotalSinFiltro   int                   `json:"total_sin_filtro"`
-	GraficaBloques   []BloqueGrafica       `json:"grafica_bloques"`
-	TopMaquinas      []MaquinaRendimiento  `json:"top_maquinas"`
-	MensajeFlash     string                `json:"mensaje_flash"`
-	KPIsGlobales     KPIsGlobales          `json:"kpis_globales"`
-	Operadores       []Operador            `json:"operadores"`
-	Maquinas         []Maquina             `json:"maquinas"`
-	NumerosParte     []NumeroParte         `json:"numeros_parte"`
-	CategoriasParo   []CategoriaParoOption `json:"categorias_paro"`
-	Supervisores     []string              `json:"supervisores"`
+	Fecha             string                `json:"fecha"`
+	Turno             string                `json:"turno"`
+	Granularidad      string                `json:"granularidad"` // "60m" o "30m"
+	FiltroQuery       string                `json:"filtro_query"`
+	FiltroProceso     string                `json:"filtro_proceso"`
+	FiltroSupervisor  string                `json:"filtro_supervisor"`
+	FiltroEstado      string                `json:"filtro_estado"`
+	FiltroProdGroups  []string              `json:"filtro_prod_groups"`
+	FiltroShifts      []string              `json:"filtro_shifts"`
+	FiltroCostCenters []string              `json:"filtro_cost_centers"`
+	TiposFalta        []string              `json:"tipos_falta"`
+	Bloques           []string              `json:"bloques"`
+	Filas             []FilaMatriz          `json:"filas"`
+	MaquinasEstado    []MaquinaEstadoRow    `json:"maquinas_estado"`
+	Confection        ProcesoResumen        `json:"confection"`
+	Vulcanized        ProcesoResumen        `json:"vulcanized"`
+	PaseLista         []PaseListaItem       `json:"pase_lista"`
+	ProdGroups        []string              `json:"prod_groups"`
+	Shifts            []string              `json:"shifts"`
+	CostCenters       []string              `json:"cost_centers"`
+	TotalSinFiltro    int                   `json:"total_sin_filtro"`
+	GraficaBloques    []BloqueGrafica       `json:"grafica_bloques"`
+	TopMaquinas       []MaquinaRendimiento  `json:"top_maquinas"`
+	MensajeFlash      string                `json:"mensaje_flash"`
+	KPIsGlobales      KPIsGlobales          `json:"kpis_globales"`
+	Operadores        []Operador            `json:"operadores"`
+	Maquinas          []Maquina             `json:"maquinas"`
+	NumerosParte      []NumeroParte         `json:"numeros_parte"`
+	CategoriasParo    []CategoriaParoOption `json:"categorias_paro"`
+	Supervisores      []string              `json:"supervisores"`
 }

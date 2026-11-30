@@ -9,7 +9,7 @@
 <div class="card-surface overflow-hidden">
   <div class="px-5 py-3 border-b border-slate-200/80 flex items-center justify-between text-xs bg-white">
     <span class="font-bold text-slate-900">{{len .PaseLista}} trabajadores visibles · {{.Fecha}} (Turno {{.Turno}})</span>
-    <span class="text-slate-500">El expertise (40/60/80/100%) ajusta la meta al instante</span>
+    <span class="text-slate-500">Selecciona Presente o Falta (con motivo obligatorio)</span>
   </div>
 
   <div class="overflow-x-auto">
@@ -17,98 +17,118 @@
       <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
         <tr>
           <th class="px-4 py-3 text-left">Trabajador</th>
-          <th class="px-4 py-3 text-left">Prod_Group / Shift / Cost Center</th>
-          <th class="px-4 py-3 text-left">Seniority</th>
-          <th class="px-4 py-3 text-left">Expertise</th>
-          <th class="px-4 py-3 text-left">Línea Asignada y Pase de Lista (1 Clic)</th>
+          <th class="px-4 py-3 text-left">Prod_Group · Shift · Cost Center</th>
+          <th class="px-4 py-3 text-left">Línea Asignada y Pase de Lista</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200/70">
         {{if eq (len .PaseLista) 0}}
         <tr>
-          <td colspan="5" class="px-4 py-10 text-center text-slate-500">No hay trabajadores que coincidan con estos filtros.</td>
+          <td colspan="3" class="px-4 py-10 text-center text-slate-500">No hay trabajadores que coincidan con estos filtros.</td>
         </tr>
         {{end}}
         {{range .PaseLista}}
         {{$op := .Operador}}
         <tr class="hover:bg-slate-50/60 transition-colors">
-          <td class="px-4 py-3 align-middle">
+          <td class="px-4 py-3 align-top">
             <div class="font-bold text-slate-900">{{$op.Nombre}}</div>
-            <div class="font-mono text-[11px] text-slate-500">{{$op.NumeroEmpleado}}{{if $op.Position}} · {{$op.Position}}{{end}}{{if $op.Gender}} · {{$op.Gender}}{{end}}</div>
+            <div class="font-mono text-[11px] text-slate-500">{{$op.NumeroEmpleado}}{{if $op.Position}} · {{$op.Position}}{{end}}</div>
           </td>
 
-          <td class="px-4 py-3 align-middle">
+          <td class="px-4 py-3 align-top">
             <div class="flex flex-wrap items-center gap-1.5">
-              {{if $op.ProdGroup}}<span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">{{$op.ProdGroup}}</span>{{end}}
+              {{if $op.ProdGroup}}<span class="rounded-full bg-[#EBF3FA] px-2.5 py-0.5 text-[10px] font-semibold text-[#005596]">{{$op.ProdGroup}}</span>{{end}}
               {{if $op.Shift}}<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">Shift {{$op.Shift}}</span>{{end}}
             </div>
             <div class="text-[11px] text-slate-500 mt-1">{{if $op.FullCostCenter}}{{$op.FullCostCenter}}{{else}}{{$op.CostCenter}}{{end}}</div>
           </td>
 
-          <td class="px-4 py-3 align-middle">
-            {{if $op.SeniorityGroup}}
-            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">{{$op.SeniorityGroup}}</span>
-            {{else}}
-            <span class="text-slate-400">—</span>
-            {{end}}
-          </td>
-
-          <!-- Expertise 40 / 60 / 80 / 100 modificable en 1 clic -->
-          <td class="px-4 py-3 align-middle">
-            <div class="inline-flex rounded-full bg-slate-100 p-0.5 text-[10px] font-bold tabular-nums">
-              {{range $lvl := (slice40)}}
-              <button type="button"
-                      hx-post="/operadores/{{$op.ID}}/expertise"
-                      hx-vals='{"porcentaje_expertise":"{{$lvl}}"}'
-                      hx-include="#filtros-pase"
-                      hx-target="#pase-lista-container"
-                      hx-swap="innerHTML"
-                      class="rounded-full px-2 py-1 transition-colors cursor-pointer {{if eq $op.PorcentajeExpertise $lvl}}{{if lt $lvl 100}}bg-amber-500 text-white{{else}}bg-[#005596] text-white{{end}}{{else}}text-slate-500 hover:text-slate-900{{end}}">
-                {{$lvl}}%
-              </button>
-              {{end}}
-            </div>
-          </td>
-
-          <!-- Pase de lista -->
-          <td class="px-4 py-3 align-middle">
+          <td class="px-4 py-3 align-top">
             {{if .Asignacion}}
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="font-bold text-slate-900">{{.Asignacion.MaquinaNombre}}</span>
-                <span class="text-slate-500 font-mono text-[11px]">· {{.Asignacion.ParteCodigo}}</span>
+            <div class="flex flex-col gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-slate-900">{{.Asignacion.MaquinaNombre}}</span>
+                  <span class="text-slate-500 font-mono text-[11px]">· {{.Asignacion.ParteCodigo}}</span>
+                  {{if eq .Asignacion.Asistencia "falta"}}
+                  <span class="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-[#E31E24]">Falta: {{.Asignacion.TipoFalta}}</span>
+                  {{else if eq .Asignacion.Asistencia ""}}
+                  <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Sin pasar lista</span>
+                  {{end}}
+                </div>
+
+                <!-- Ningún botón activo si Asistencia == "" -->
+                <div class="inline-flex rounded-full bg-slate-100 p-0.5 text-[11px] font-semibold">
+                  <button type="button"
+                          hx-post="/asignaciones/{{.Asignacion.ID}}/asistencia"
+                          hx-vals='{"asistencia":"presente"}'
+                          hx-include="#filtros-pase"
+                          hx-target="#pase-lista-container"
+                          hx-swap="innerHTML"
+                          class="btn-press rounded-full px-3 py-1 cursor-pointer {{if eq .Asignacion.Asistencia "presente"}}bg-emerald-600 text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">
+                    ✓ Presente
+                  </button>
+                  <button type="button"
+                          onclick="toggleFaltaBox('falta-asig-{{.Asignacion.ID}}')"
+                          class="btn-press rounded-full px-3 py-1 cursor-pointer {{if eq .Asignacion.Asistencia "falta"}}bg-[#E31E24] text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">
+                    Falta ▾
+                  </button>
+                </div>
               </div>
-              <div class="inline-flex rounded-full bg-slate-100 p-0.5 text-[11px] font-semibold">
-                <button type="button" hx-post="/asignaciones/{{.Asignacion.ID}}/asistencia" hx-vals='{"asistencia":"presente"}' hx-include="#filtros-pase" hx-target="#pase-lista-container" hx-swap="innerHTML"
-                        class="btn-press rounded-full px-3 py-1 cursor-pointer {{if eq .Asignacion.Asistencia "presente"}}bg-emerald-600 text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">✓ Presente</button>
-                <button type="button" hx-post="/asignaciones/{{.Asignacion.ID}}/asistencia" hx-vals='{"asistencia":"falta"}' hx-include="#filtros-pase" hx-target="#pase-lista-container" hx-swap="innerHTML"
-                        class="btn-press rounded-full px-3 py-1 cursor-pointer {{if eq .Asignacion.Asistencia "falta"}}bg-[#E31E24] text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">Falta</button>
-                <button type="button" hx-post="/asignaciones/{{.Asignacion.ID}}/asistencia" hx-vals='{"asistencia":"permiso"}' hx-include="#filtros-pase" hx-target="#pase-lista-container" hx-swap="innerHTML"
-                        class="btn-press rounded-full px-3 py-1 cursor-pointer {{if eq .Asignacion.Asistencia "permiso"}}bg-amber-500 text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">Permiso</button>
-              </div>
+
+              <!-- Selector obligatorio de tipo de falta -->
+              <form id="falta-asig-{{.Asignacion.ID}}"
+                    hx-post="/asignaciones/{{.Asignacion.ID}}/asistencia"
+                    hx-include="#filtros-pase"
+                    hx-target="#pase-lista-container"
+                    hx-swap="innerHTML"
+                    class="hidden flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-2">
+                <input type="hidden" name="asistencia" value="falta" />
+                <select name="tipo_falta" required class="h-8 flex-1 min-w-[180px] rounded-full border border-rose-200 bg-white px-3 text-xs font-medium text-slate-800">
+                  <option value="" disabled selected>Elige tipo de falta…</option>
+                  {{range $.TiposFalta}}
+                  <option value="{{.}}">{{.}}</option>
+                  {{end}}
+                </select>
+                <button type="submit" class="btn-press h-8 rounded-full bg-[#E31E24] px-3.5 text-[11px] font-semibold text-white cursor-pointer">Confirmar Falta</button>
+              </form>
             </div>
             {{else}}
-            <form hx-post="/pase-lista/marcar"
-                  hx-include="#filtros-pase"
-                  hx-target="#pase-lista-container"
-                  hx-swap="innerHTML"
-                  class="flex flex-wrap items-center gap-1.5">
-              <input type="hidden" name="operador_id" value="{{$op.ID}}" />
-              <select name="maquina_id" required class="h-8 rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-medium">
-                {{range $.Maquinas}}
-                <option value="{{.ID}}">{{.Nombre}}</option>
-                {{end}}
-              </select>
-              <select name="numero_parte_id" required class="h-8 max-w-[145px] rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-medium">
-                {{range $.NumerosParte}}
-                <option value="{{.ID}}">{{.Codigo}}</option>
-                {{end}}
-              </select>
-              <button type="submit" name="asistencia" value="presente"
-                      class="btn-press h-8 rounded-full bg-emerald-600 px-3 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">✓ Presente</button>
-              <button type="submit" name="asistencia" value="falta"
-                      class="btn-press h-8 rounded-full bg-slate-200 px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-[#E31E24] hover:text-white cursor-pointer">Falta</button>
-            </form>
+            <div class="flex flex-col gap-2">
+              <form hx-post="/pase-lista/marcar"
+                    hx-include="#filtros-pase"
+                    hx-target="#pase-lista-container"
+                    hx-swap="innerHTML"
+                    class="flex flex-wrap items-center gap-1.5">
+                <input type="hidden" name="operador_id" value="{{$op.ID}}" />
+                <select name="maquina_id" required class="h-8 rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-medium">
+                  {{range $.Maquinas}}
+                  <option value="{{.ID}}">{{.Nombre}}</option>
+                  {{end}}
+                </select>
+                <select name="numero_parte_id" required class="h-8 max-w-[145px] rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-medium">
+                  {{range $.NumerosParte}}
+                  <option value="{{.ID}}">{{.Codigo}}</option>
+                  {{end}}
+                </select>
+                <button type="submit" name="asistencia" value="presente"
+                        class="btn-press h-8 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 cursor-pointer">✓ Presente</button>
+                <button type="button" onclick="toggleFaltaBox('falta-new-{{$op.ID}}')"
+                        class="btn-press h-8 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-[#E31E24] hover:text-white hover:border-[#E31E24] cursor-pointer">Falta ▾</button>
+
+                <div id="falta-new-{{$op.ID}}" class="hidden w-full flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-2 mt-1">
+                  <select name="tipo_falta" class="h-8 flex-1 min-w-[180px] rounded-full border border-rose-200 bg-white px-3 text-xs font-medium text-slate-800">
+                    <option value="">Elige tipo de falta…</option>
+                    {{range $.TiposFalta}}
+                    <option value="{{.}}">{{.}}</option>
+                    {{end}}
+                  </select>
+                  <button type="submit" name="asistencia" value="falta"
+                          onclick="const s=this.previousElementSibling; if(!s.value){alert('Selecciona el tipo de falta'); return false;}"
+                          class="btn-press h-8 rounded-full bg-[#E31E24] px-3.5 text-[11px] font-semibold text-white cursor-pointer">Confirmar Falta</button>
+                </div>
+              </form>
+            </div>
             {{end}}
           </td>
         </tr>

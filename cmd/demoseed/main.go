@@ -167,10 +167,23 @@ func main() {
 			lineas := buildLineas(t.idx, t.conf, t.vlk)
 
 			for li, l := range lineas {
+				asist := ""
+				tipoFalta := ""
+				if !isToday {
+					asist = "presente"
+					if li == 3 {
+						asist = "falta"
+						tipoFalta = "Incapacidad"
+					}
+				} else if li < 3 {
+					asist = "presente"
+				}
 				asigID, err := repo.CreateAsignacion(ctx, models.AsignacionTurno{
 					Fecha:         fecha,
 					Turno:         t.nombre,
 					Supervisor:    l.sup,
+					Asistencia:    asist,
+					TipoFalta:     tipoFalta,
 					OperadorID:    l.op.ID,
 					MaquinaID:     l.maq.ID,
 					NumeroParteID: l.part.ID,

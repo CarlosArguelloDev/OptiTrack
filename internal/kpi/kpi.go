@@ -26,6 +26,24 @@ var CategoriasParo = []models.CategoriaParoOption{
 	{Nombre: "Ajuste de maquina (Ajustador Mantto)", EsJustificado: false},
 }
 
+// TiposFalta define los motivos válidos cuando un operador tiene falta en el pase de lista.
+var TiposFalta = []string{
+	"Falta injustificada",
+	"Incapacidad",
+	"Permiso con goce",
+	"Permiso sin goce",
+	"Vacaciones",
+	"Comisión / Capacitación",
+}
+
+// SeniorityGroupsCatalogo lista los niveles de antigüedad de 'Confirmaciones KG'.
+var SeniorityGroupsCatalogo = []string{
+	"3- MONTHS",
+	"4 - 6 MONTHS",
+	"6+ MONTHS",
+	"1+ YEAR",
+}
+
 // SupervisoresCatalogo lista los supervisores base identificados en 'RATE CV'.
 var SupervisoresCatalogo = []string{
 	"Armando",

@@ -15,7 +15,7 @@
         <span class="h-3 w-3 rounded-full bg-[#005596]"></span>
         <div>
           <h2 class="text-sm font-bold text-slate-900">Confection</h2>
-          <p class="text-[11px] text-slate-500">{{.Confection.Lineas}} líneas · {{.Confection.Presentes}} presentes</p>
+          <p class="text-[11px] text-slate-500">{{.Confection.Lineas}} máquinas activas</p>
         </div>
       </div>
       <span class="rounded-full bg-[#EBF3FA] px-3 py-1 text-xs font-bold text-[#005596] tabular-nums">
@@ -60,7 +60,7 @@
         <span class="h-3 w-3 rounded-full bg-orange-500"></span>
         <div>
           <h2 class="text-sm font-bold text-slate-900">Vulcanized</h2>
-          <p class="text-[11px] text-slate-500">{{.Vulcanized.Lineas}} líneas · {{.Vulcanized.Presentes}} presentes</p>
+          <p class="text-[11px] text-slate-500">{{.Vulcanized.Lineas}} máquinas activas</p>
         </div>
       </div>
       <span class="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700 tabular-nums">
@@ -99,7 +99,7 @@
   </div>
 </section>
 
-<!-- Gráfica de barras por bloque horario (media hora / hora desde carga automática) -->
+<!-- Gráfica de barras por bloque horario -->
 <section class="card-surface p-5 mb-5 enter-fade">
   <div class="flex items-center justify-between mb-3">
     <div>
@@ -129,7 +129,7 @@
   </div>
 </section>
 
-<!-- Tabla de Estado por Máquina con Gráficas Horizontales + Expertise editable (40/60/80/100) -->
+<!-- Tabla de Estado por Máquina: SOLO información técnica y gráficas horizontales de máquina -->
 <section class="card-surface overflow-hidden enter-fade">
   <div class="px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
     <div class="flex flex-wrap items-center gap-4 text-xs">
@@ -141,20 +141,17 @@
         <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-slate-300"></span> Sin datos</span>
       </div>
     </div>
-    <a href="/pase-lista?fecha={{.Fecha}}&turno={{.Turno}}"
-       class="text-xs font-semibold text-[#005596] hover:underline">
-      Ir a Pase de Lista completo →
-    </a>
+    <span class="text-[11px] text-slate-400">{{len .MaquinasEstado}} máquinas en vista</span>
   </div>
 
   {{if eq (len .MaquinasEstado) 0}}
   <div class="p-12 text-center">
     {{if gt .TotalSinFiltro 0}}
     <p class="text-sm font-semibold text-slate-700">Ninguna máquina coincide con los filtros aplicados ({{.TotalSinFiltro}} líneas en el turno).</p>
-    <p class="text-xs text-slate-500 mt-1">Ajusta los filtros de Prod_Group, Shift, Cost Center o Semáforo.</p>
+    <p class="text-xs text-slate-500 mt-1">Ajusta o limpia los filtros para ver los equipos.</p>
     {{else}}
-    <p class="text-sm font-semibold text-slate-700">No hay líneas asignadas para {{.Fecha}} en {{.Turno}} turno.</p>
-    <p class="text-xs text-slate-500 mt-1">Usa <strong>Pase de Lista</strong>, <strong>+ Asignar Línea</strong> o <strong>Copiar Turno</strong>.</p>
+    <p class="text-sm font-semibold text-slate-700">No hay máquinas asignadas para {{.Fecha}} en {{.Turno}} turno.</p>
+    <p class="text-xs text-slate-500 mt-1">Pasa lista en <strong>Pase de Lista</strong> para asignar operadores y equipos al turno.</p>
     {{end}}
   </div>
   {{else}}
@@ -162,73 +159,36 @@
     <table class="min-w-full divide-y divide-slate-200/80 text-xs">
       <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
         <tr>
-          <th class="px-4 py-3 text-left">Máquina / Parte</th>
-          <th class="px-4 py-3 text-left">Operador / Pase de Lista</th>
-          <th class="px-4 py-3 text-left">Expertise (Meta)</th>
-          <th class="px-4 py-3 text-left min-w-[165px]">Eficiencia</th>
-          <th class="px-4 py-3 text-left min-w-[145px]">OEE</th>
-          <th class="px-4 py-3 text-left min-w-[130px]">Scrap</th>
+          <th class="px-4 py-3 text-left">Máquina / Proceso</th>
+          <th class="px-4 py-3 text-left">N° Parte · Meta</th>
+          <th class="px-4 py-3 text-left">Operador Asignado</th>
+          <th class="px-4 py-3 text-left min-w-[180px]">Eficiencia</th>
+          <th class="px-4 py-3 text-left min-w-[160px]">OEE</th>
+          <th class="px-4 py-3 text-left min-w-[140px]">Scrap</th>
           <th class="px-4 py-3 text-right">Producción</th>
           <th class="px-4 py-3 text-center">Estado</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200/70">
         {{range .MaquinasEstado}}
-        {{$row := .}}
-        <tr class="hover:bg-slate-50/70 transition-colors group/row">
-          <!-- Máquina / Parte -->
-          <td class="px-4 py-3 align-top">
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="px-4 py-3 align-middle">
             <div class="flex items-center gap-2">
               <span class="font-bold text-slate-900">{{.MaquinaNombre}}</span>
               <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">
                 {{.Proceso}}
               </span>
-              <button type="button"
-                      hx-delete="/asignaciones/{{.AsignacionID}}"
-                      hx-include="#filtros-form"
-                      hx-target="#matrix-container"
-                      hx-swap="innerHTML"
-                      hx-confirm="¿Quitar {{.MaquinaNombre}} del turno?"
-                      class="opacity-0 group-hover/row:opacity-100 text-slate-400 hover:text-[#E31E24] cursor-pointer" title="Quitar línea">×</button>
-            </div>
-            <div class="text-[11px] text-slate-500 mt-0.5 font-mono">
-              {{.ParteCodigo}} · <span class="tabular-nums">{{printf "%.0f" .PzHoraMeta}}/{{printf "%.0f" .PzHoraEstandar}} pz/h</span>
             </div>
           </td>
 
-          <!-- Operador + Asistencia rápida -->
-          <td class="px-4 py-3 align-top">
-            <div class="font-semibold text-slate-800 truncate max-w-[200px]" title="{{.OperadorNombre}}">
-              {{.OperadorNumero}} · {{.OperadorNombre}}
-            </div>
-            <div class="text-[10px] text-slate-400 mt-0.5">
-              {{if .ProdGroup}}{{.ProdGroup}}{{end}}{{if .Shift}} · Turno {{.Shift}}{{end}}{{if .SeniorityGroup}} · {{.SeniorityGroup}}{{end}}
-            </div>
-            <div class="mt-1.5 inline-flex rounded-full bg-slate-100 p-0.5 text-[10px] font-semibold">
-              <button type="button" hx-post="/asignaciones/{{.AsignacionID}}/asistencia" hx-vals='{"asistencia":"presente"}' hx-include="#filtros-form" hx-target="#matrix-container" hx-swap="innerHTML"
-                      class="rounded-full px-2 py-0.5 cursor-pointer {{if eq .Asistencia "presente"}}bg-emerald-600 text-white{{else}}text-slate-500 hover:text-slate-900{{end}}">Presente</button>
-              <button type="button" hx-post="/asignaciones/{{.AsignacionID}}/asistencia" hx-vals='{"asistencia":"falta"}' hx-include="#filtros-form" hx-target="#matrix-container" hx-swap="innerHTML"
-                      class="rounded-full px-2 py-0.5 cursor-pointer {{if eq .Asistencia "falta"}}bg-[#E31E24] text-white{{else}}text-slate-500 hover:text-slate-900{{end}}">Falta</button>
-              <button type="button" hx-post="/asignaciones/{{.AsignacionID}}/asistencia" hx-vals='{"asistencia":"permiso"}' hx-include="#filtros-form" hx-target="#matrix-container" hx-swap="innerHTML"
-                      class="rounded-full px-2 py-0.5 cursor-pointer {{if eq .Asistencia "permiso"}}bg-amber-500 text-white{{else}}text-slate-500 hover:text-slate-900{{end}}">Permiso</button>
-            </div>
+          <td class="px-4 py-3 align-middle">
+            <div class="font-mono font-semibold text-slate-800">{{.ParteCodigo}}</div>
+            <div class="text-[11px] text-slate-500 tabular-nums">{{printf "%.1f" .PzHoraMeta}} pz/h meta</div>
           </td>
 
-          <!-- Expertise editable desde la parte principal: 40 | 60 | 80 | 100 -->
-          <td class="px-4 py-3 align-top">
-            <div class="inline-flex rounded-full bg-slate-100 p-0.5 text-[10px] font-bold tabular-nums">
-              {{range $lvl := (slice40)}}
-              <button type="button"
-                      hx-post="/operadores/{{$row.OperadorID}}/expertise"
-                      hx-vals='{"porcentaje_expertise":"{{$lvl}}"}'
-                      hx-include="#filtros-form"
-                      hx-target="#matrix-container"
-                      hx-swap="innerHTML"
-                      class="rounded-full px-2 py-1 transition-colors cursor-pointer {{if eq $row.OperadorExpertise $lvl}}{{if lt $lvl 100}}bg-amber-500 text-white{{else}}bg-[#005596] text-white{{end}}{{else}}text-slate-500 hover:text-slate-900{{end}}">
-                {{$lvl}}%
-              </button>
-              {{end}}
-            </div>
+          <td class="px-4 py-3 align-middle">
+            <div class="font-medium text-slate-800 truncate max-w-[190px]" title="{{.OperadorNombre}}">{{.OperadorNombre}}</div>
+            <div class="text-[10px] text-slate-400 font-mono">{{.OperadorNumero}}{{if .ProdGroup}} · {{.ProdGroup}}{{end}}</div>
           </td>
 
           <!-- Barra horizontal Eficiencia -->
@@ -237,7 +197,7 @@
               <span class="font-bold text-slate-900">{{printf "%.1f%%" .EficienciaPct}}</span>
               {{if gt .MinutosParo 0}}<span class="text-[10px] text-amber-700">{{.MinutosParo}}m paro</span>{{end}}
             </div>
-            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
               <div class="h-full rounded-full transition-all duration-300 {{if eq .Semaforo "verde"}}bg-[#005596]{{else if eq .Semaforo "amarillo"}}bg-amber-400{{else if eq .Semaforo "rojo"}}bg-[#E31E24]{{else}}bg-slate-300{{end}}"
                    style="width: {{.EficienciaBarPct}}%"></div>
             </div>
@@ -248,7 +208,7 @@
             <div class="flex items-center justify-between text-[11px] mb-1 tabular-nums">
               <span class="font-semibold text-slate-800">{{printf "%.1f%%" .OEEPct}}</span>
             </div>
-            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
               <div class="h-full rounded-full bg-slate-800 transition-all duration-300" style="width: {{.OEEBarPct}}%"></div>
             </div>
           </td>
@@ -258,7 +218,7 @@
             <div class="flex items-center justify-between text-[11px] mb-1 tabular-nums">
               <span class="font-semibold {{if gt .TotalScrap 0}}text-[#E31E24]{{else}}text-slate-600{{end}}">{{.TotalScrap}} pz ({{printf "%.1f%%" .ScrapPct}})</span>
             </div>
-            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
               <div class="h-full rounded-full bg-[#E31E24] transition-all duration-300" style="width: {{.ScrapBarPct}}%"></div>
             </div>
           </td>

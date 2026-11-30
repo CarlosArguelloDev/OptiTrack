@@ -186,7 +186,7 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("aprendiz al 60%% con 18/30 pz debería dar 100.0%%, body=%s", recProd.Body.String())
 	}
 
-	// 3b. Cambiar expertise directo desde la vista principal a 80% y asistencia a permiso
+	// 3b. Cambiar expertise directo a 80% y validar que falta requiere tipo_falta
 	expForm := url.Values{"porcentaje_expertise": {"80"}, "fecha": {"2026-10-16"}, "turno": {"1er"}}
 	reqExp := httptest.NewRequest(http.MethodPost, "/operadores/1/expertise", strings.NewReader(expForm.Encode()))
 	reqExp.SetPathValue("id", "1")
@@ -197,14 +197,35 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("SetOperadorExpertise a 80%% (18/24 = 75.0%%) falló: code=%d", recExp.Code)
 	}
 
-	asistForm := url.Values{"asistencia": {"permiso"}, "fecha": {"2026-10-16"}, "turno": {"1er"}}
+	// Falta sin tipo_falta => 400
+	badAsist := url.Values{"asistencia": {"falta"}, "fecha": {"2026-10-16"}, "turno": {"1er"}}
+	reqBad := httptest.NewRequest(http.MethodPost, "/asignaciones/1/asistencia", strings.NewReader(badAsist.Encode()))
+	reqBad.SetPathValue("id", "1")
+	reqBad.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recBad := httptest.NewRecorder()
+	dash.SetAsistencia(recBad, reqBad)
+	if recBad.Code != http.StatusBadRequest {
+		t.Fatalf("falta sin tipo_falta debería devolver 400, obtenido %d", recBad.Code)
+	}
+
+	// Falta con tipo_falta => 200
+	asistForm := url.Values{"asistencia": {"falta"}, "tipo_falta": {"Incapacidad"}, "fecha": {"2026-10-16"}, "turno": {"1er"}}
 	reqAsist := httptest.NewRequest(http.MethodPost, "/asignaciones/1/asistencia", strings.NewReader(asistForm.Encode()))
 	reqAsist.SetPathValue("id", "1")
 	reqAsist.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqAsist.Header.Set("HX-Target", "pase-lista-container")
 	recAsist := httptest.NewRecorder()
 	dash.SetAsistencia(recAsist, reqAsist)
-	if recAsist.Code != http.StatusOK {
-		t.Fatalf("SetAsistencia falló: code=%d", recAsist.Code)
+	if recAsist.Code != http.StatusOK || !strings.Contains(recAsist.Body.String(), "Incapacidad") {
+		t.Fatalf("SetAsistencia con tipo_falta falló: code=%d", recAsist.Code)
+	}
+
+	// 3c. Verificar separación de vistas: /pase-lista no muestra Seniority ni Expertise
+	reqPaseView := httptest.NewRequest(http.MethodGet, "/pase-lista?fecha=2026-10-16&turno=1er&prod_group=OPM_PROD_CK_A&prod_group=OTRO", nil)
+	recPaseView := httptest.NewRecorder()
+	dash.ServePaseLista(recPaseView, reqPaseView)
+	if recPaseView.Code != http.StatusOK || strings.Contains(recPaseView.Body.String(), "Seniority") || !strings.Contains(recPaseView.Body.String(), "APRENDIZ TEST") {
+		t.Fatalf("ServePaseLista falló separación o filtro múltiple: code=%d", recPaseView.Code)
 	}
 
 	// 4. Intentar eliminar operador con asignación => mensaje amigable de FK
