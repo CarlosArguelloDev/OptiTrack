@@ -48,7 +48,7 @@ func TestDashboardRenderAndFlow(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET / status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Control de Piso OEE") {
+	if !strings.Contains(rec.Body.String(), "Dashboard de Máquinas OEE") {
 		t.Fatal("respuesta HTML no contiene título esperado")
 	}
 
