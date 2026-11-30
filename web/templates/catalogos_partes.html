@@ -106,7 +106,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Código</label>
-            <input type="text" name="codigo" id="parte-codigo" required placeholder="Ej. CK 22/77"
+            <input type="text" name="codigo" id="parte-codigo" required placeholder="Ej. 1205757 · UKG01"
                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#005596] focus:outline-none" />
           </div>
           <div>
@@ -120,8 +120,35 @@
         </div>
         <div class="grid grid-cols-3 gap-3">
           <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Material SAP</label>
+            <input type="text" name="material" id="parte-mat" placeholder="1205757"
+                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#005596] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Work Ctr</label>
+            <input type="text" name="work_ctr" id="parte-wc" placeholder="UKG01"
+                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#005596] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">KG / Pz</label>
+            <input type="number" step="0.0001" min="0" name="kg_por_pz" id="parte-kg" value="0"
+                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs tabular-nums focus:border-[#005596] focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción (Material Number for Order)</label>
+          <input type="text" name="descripcion" id="parte-desc" placeholder="22 2300 OU00 7700 C90"
+                 class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#005596] focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Pz / Hora</label>
             <input type="number" step="0.01" min="0.01" name="pz_hora_estandar" id="parte-pz" required
+                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs tabular-nums focus:border-[#005596] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Min / Pz</label>
+            <input type="number" step="0.0001" min="0" name="min_por_pz" id="parte-min" value="0"
                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs tabular-nums focus:border-[#005596] focus:outline-none" />
           </div>
           <div>
@@ -129,12 +156,8 @@
             <input type="number" min="1" name="cavidades" id="parte-cav" required
                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs tabular-nums focus:border-[#005596] focus:outline-none" />
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Brands / Hr</label>
-            <input type="number" step="0.01" min="0" name="brands_hora" id="parte-br" value="0"
-                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs tabular-nums focus:border-[#005596] focus:outline-none" />
-          </div>
         </div>
+        <input type="hidden" name="brands_hora" id="parte-br" value="0" />
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="cerrarModalParte()"
                   class="btn-press rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancelar</button>
@@ -146,26 +169,36 @@
   </div>
 
   <script>
-    function abrirModalParte(id, codigo, proceso, pz, cav, br) {
+    function abrirModalParte(id, codigo, mat, desc, wc, proceso, pz, minPz, kgPz, cav, br) {
       const form = document.getElementById('form-parte');
       document.getElementById('parte-q').value = document.getElementById('parte-search').value || '';
       document.getElementById('parte-fproc').value = document.getElementById('parte-filtro-proc').value || '';
       if (id) {
-        document.getElementById('modal-parte-titulo').textContent = 'Editar Número de Parte';
+        document.getElementById('modal-parte-titulo').textContent = 'Editar Estándar de Parte';
         form.setAttribute('hx-post', '/catalogos/partes/' + id);
-        document.getElementById('parte-codigo').value = codigo;
-        document.getElementById('parte-proceso').value = proceso;
-        document.getElementById('parte-pz').value = pz;
-        document.getElementById('parte-cav').value = cav;
-        document.getElementById('parte-br').value = br;
+        document.getElementById('parte-codigo').value = codigo || '';
+        document.getElementById('parte-mat').value = mat || '';
+        document.getElementById('parte-desc').value = desc || '';
+        document.getElementById('parte-wc').value = wc || '';
+        document.getElementById('parte-proceso').value = proceso || 'Confection';
+        document.getElementById('parte-pz').value = pz || '36';
+        document.getElementById('parte-min').value = minPz || '0';
+        document.getElementById('parte-kg').value = kgPz || '0';
+        document.getElementById('parte-cav').value = cav || '16';
+        document.getElementById('parte-br').value = br || '0';
       } else {
-        document.getElementById('modal-parte-titulo').textContent = 'Nuevo Número de Parte';
+        document.getElementById('modal-parte-titulo').textContent = 'Nuevo Estándar de Parte';
         form.setAttribute('hx-post', '/catalogos/partes');
         document.getElementById('parte-codigo').value = '';
+        document.getElementById('parte-mat').value = '';
+        document.getElementById('parte-desc').value = '';
+        document.getElementById('parte-wc').value = '';
         document.getElementById('parte-proceso').value = 'Confection';
         document.getElementById('parte-pz').value = '36';
+        document.getElementById('parte-min').value = '1.6667';
+        document.getElementById('parte-kg').value = '0';
         document.getElementById('parte-cav').value = '16';
-        document.getElementById('parte-br').value = '1.33';
+        document.getElementById('parte-br').value = '0';
       }
       htmx.process(form);
       document.getElementById('modal-parte').classList.remove('hidden');

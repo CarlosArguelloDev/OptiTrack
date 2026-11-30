@@ -13,31 +13,39 @@
         <th class="dg-th dg-pin w-10 px-3 py-2.5 text-center">
           <input type="checkbox" class="dg-select-all rounded border-slate-300 accent-[#005596]" />
         </th>
-        <th data-col="Código" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[160px]">Código</th>
-        <th data-col="Proceso" class="dg-th px-3 py-2.5 text-left min-w-[130px]">Proceso</th>
-        <th data-col="Pz/Hora" class="dg-th px-3 py-2.5 text-right min-w-[130px]">Pz / Hora Estándar</th>
-        <th data-col="Cavidades" class="dg-th px-3 py-2.5 text-right min-w-[140px]">Cavidades (Pz/Brand)</th>
-        <th data-col="Brands/Hr" class="dg-th px-3 py-2.5 text-right min-w-[120px]">Brands / Hora</th>
-        <th class="dg-th px-3 py-2.5 text-right min-w-[120px]">Acciones</th>
+        <th data-col="Material / Código" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[145px]">Material / Código</th>
+        <th data-col="Descripción" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[200px]">Descripción</th>
+        <th data-col="Work Ctr" class="dg-th px-3 py-2.5 text-left min-w-[95px]">Work Ctr</th>
+        <th data-col="Proceso" class="dg-th px-3 py-2.5 text-left min-w-[115px]">Proceso</th>
+        <th data-col="Min/Pz" class="dg-th px-3 py-2.5 text-right min-w-[95px]">Min / Pz</th>
+        <th data-col="Pz/Hora" class="dg-th px-3 py-2.5 text-right min-w-[110px]">Pz / Hora</th>
+        <th data-col="Cavidades" class="dg-th px-3 py-2.5 text-right min-w-[100px]">Cavidades</th>
+        <th data-col="KG/Pz" class="dg-th px-3 py-2.5 text-right min-w-[95px]">KG / Pz</th>
+        <th class="dg-th px-3 py-2.5 text-right min-w-[115px]">Acciones</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-200/70">
       {{if eq (len .NumerosParte) 0}}
-      <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No se encontraron números de parte.</td></tr>
+      <tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">No se encontraron estándares.</td></tr>
       {{end}}
       {{range .NumerosParte}}
       <tr data-row class="hover:bg-slate-50/70 transition-colors">
         <td class="px-3 py-2.5 text-center"><input type="checkbox" class="dg-row-cb rounded border-slate-300 accent-[#005596]" /></td>
-        <td class="px-3 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">{{.Codigo}}</td>
+        <td class="px-3 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+          {{if .Material}}{{.Material}}{{else}}{{.Codigo}}{{end}}
+        </td>
+        <td class="px-3 py-2.5 font-mono text-[11px] text-slate-700 whitespace-nowrap">{{if .Descripcion}}{{.Descripcion}}{{else}}{{.Codigo}}{{end}}</td>
+        <td class="px-3 py-2.5 font-mono font-semibold text-slate-800 whitespace-nowrap" data-group-val="{{.WorkCtr}}">{{if .WorkCtr}}{{.WorkCtr}}{{else}}—{{end}}</td>
         <td class="px-3 py-2.5" data-group-val="{{.Proceso}}">
           <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.Proceso}}</span>
         </td>
-        <td class="px-3 py-2.5 text-right font-mono tabular-nums" data-sort-val="{{printf "%.2f" .PzHoraEstandar}}">{{printf "%.1f" .PzHoraEstandar}}</td>
+        <td class="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700" data-sort-val="{{printf "%.4f" .MinPorPz}}">{{printf "%.3f" .MinPorPz}}</td>
+        <td class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-slate-900" data-sort-val="{{printf "%.2f" .PzHoraEstandar}}">{{printf "%.2f" .PzHoraEstandar}}</td>
         <td class="px-3 py-2.5 text-right font-mono tabular-nums" data-sort-val="{{.Cavidades}}">{{.Cavidades}}</td>
-        <td class="px-3 py-2.5 text-right font-mono tabular-nums" data-sort-val="{{printf "%.2f" .BrandsHora}}">{{printf "%.2f" .BrandsHora}}</td>
+        <td class="px-3 py-2.5 text-right font-mono tabular-nums text-slate-600" data-sort-val="{{printf "%.4f" .KgPorPz}}">{{printf "%.3f" .KgPorPz}}</td>
         <td class="px-3 py-2.5 text-right space-x-3 whitespace-nowrap">
-          <button type="button" onclick="abrirModalParte('{{.ID}}', '{{.Codigo}}', '{{.Proceso}}', '{{.PzHoraEstandar}}', '{{.Cavidades}}', '{{.BrandsHora}}')" class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
-          <button type="button" hx-delete="/catalogos/partes/{{.ID}}?q={{$.Query}}&proceso={{$.Proceso}}" hx-target="#tabla-partes" hx-swap="innerHTML" hx-confirm="¿Eliminar el número de parte {{.Codigo}}?" class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
+          <button type="button" onclick="abrirModalParte('{{.ID}}', '{{.Codigo}}', '{{.Material}}', '{{.Descripcion}}', '{{.WorkCtr}}', '{{.Proceso}}', '{{.PzHoraEstandar}}', '{{.MinPorPz}}', '{{.KgPorPz}}', '{{.Cavidades}}', '{{.BrandsHora}}')" class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
+          <button type="button" hx-delete="/catalogos/partes/{{.ID}}?q={{$.Query}}&proceso={{$.Proceso}}" hx-target="#tabla-partes" hx-swap="innerHTML" hx-confirm="¿Eliminar el estándar {{.Codigo}}?" class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
         </td>
       </tr>
       {{end}}

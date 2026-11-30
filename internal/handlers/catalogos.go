@@ -489,8 +489,13 @@ func parseParteForm(r *http.Request) (models.NumeroParte, string, string, string
 	q := strings.TrimSpace(r.FormValue("q"))
 	procFiltro := strings.TrimSpace(r.FormValue("filtro_proceso"))
 	codigo := strings.TrimSpace(r.FormValue("codigo"))
+	material := strings.TrimSpace(r.FormValue("material"))
+	desc := strings.TrimSpace(r.FormValue("descripcion"))
+	workCtr := strings.TrimSpace(r.FormValue("work_ctr"))
 	proceso := strings.TrimSpace(r.FormValue("proceso"))
 	pzHr, errPz := strconv.ParseFloat(strings.TrimSpace(r.FormValue("pz_hora_estandar")), 64)
+	minPz, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("min_por_pz")), 64)
+	kgPz, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("kg_por_pz")), 64)
 	cavs, errCav := strconv.Atoi(strings.TrimSpace(r.FormValue("cavidades")))
 	brandsHr, errBr := strconv.ParseFloat(strings.TrimSpace(r.FormValue("brands_hora")), 64)
 	if codigo == "" {
@@ -508,10 +513,18 @@ func parseParteForm(r *http.Request) (models.NumeroParte, string, string, string
 	if errBr != nil || brandsHr < 0 {
 		brandsHr = 0
 	}
+	if minPz <= 0 && pzHr > 0 {
+		minPz = 60.0 / pzHr
+	}
 	return models.NumeroParte{
 		Codigo:         codigo,
+		Material:       material,
+		Descripcion:    desc,
+		WorkCtr:        workCtr,
 		Proceso:        proceso,
 		PzHoraEstandar: pzHr,
+		MinPorPz:       minPz,
+		KgPorPz:        kgPz,
 		Cavidades:      cavs,
 		BrandsHora:     brandsHr,
 	}, q, procFiltro, ""
