@@ -13,6 +13,7 @@ import (
 func main() {
 	excelPath := flag.String("excel", "", "Ruta opcional al archivo Excel OEE (RATE CV / Lista Personal)")
 	reportPath := flag.String("report", `C:\Users\IT-Touch\Downloads\Copy of Confirmaciones 2026_Report.xlsx`, "Ruta al archivo Copy of Confirmaciones 2026_Report.xlsx")
+	cleanOps := flag.Bool("clean-ops", false, "Limpiar operadores y asignaciones previas antes de sembrar Confirmaciones KG")
 	dbPath := flag.String("db", "./optitrack.db", "Ruta a la base de datos SQLite")
 	flag.Parse()
 
@@ -24,6 +25,13 @@ func main() {
 
 	if err := database.Migrate(conn); err != nil {
 		log.Fatalf("error ejecutando migraciones: %v", err)
+	}
+
+	if *cleanOps {
+		if _, err := conn.Exec(`DELETE FROM asignaciones_turno; DELETE FROM operadores;`); err != nil {
+			log.Fatalf("error limpiando operadores previos: %v", err)
+		}
+		log.Printf("Operadores y asignaciones previas limpiados.")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
