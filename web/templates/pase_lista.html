@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pase de Lista — OptiTrack OEE · Optibelt</title>
+  {{template "head_styles.html" .}}
+</head>
+<body class="h-full">
+  <div class="min-h-full flex flex-col">
+    <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-3 shrink-0">
+          <img src="/static/optibelt-logo.png" alt="Optibelt" class="h-9 w-auto object-contain" />
+          <div class="hidden sm:block border-l border-slate-200 pl-3">
+            <span class="text-sm font-bold tracking-tight text-slate-900">OptiTrack</span>
+            <p class="text-[11px] text-slate-500 leading-none mt-0.5">Pase de Lista · Team Leader</p>
+          </div>
+        </a>
+        <div class="hidden md:flex">{{template "nav.html" "pase_lista"}}</div>
+        <button type="button"
+                hx-post="/asignaciones/copiar"
+                hx-include="#filtros-pase"
+                hx-target="#pase-lista-container"
+                hx-swap="innerHTML"
+                hx-confirm="¿Copiar las asignaciones del último turno {{.Turno}} registrado a {{.Fecha}}?"
+                class="btn-press h-9 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:border-[#005596] hover:text-[#005596] cursor-pointer">
+          Copiar Turno Previo
+        </button>
+      </div>
+      <div class="md:hidden px-4 pb-2.5 flex justify-center overflow-x-auto">{{template "nav.html" "pase_lista"}}</div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 space-y-4">
+      <section class="flex flex-col gap-3 enter-fade">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Pase de Lista Rápido</h1>
+            <p class="text-xs text-slate-500">Filtra por Prod_Group, Shift o Cost Center, ajusta el expertise (40/60/80/100%) y marca asistencia en 1 clic.</p>
+          </div>
+          <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
+        </div>
+
+        <form id="filtros-pase"
+              hx-get="/pase-lista"
+              hx-target="#pase-lista-container"
+              hx-swap="innerHTML"
+              hx-trigger="change, input from:#pase-q delay:200ms"
+              hx-push-url="true"
+              class="flex flex-wrap items-center gap-2">
+          <input id="pase-q" type="search" name="q" value="{{.FiltroQuery}}" placeholder="Buscar nómina o nombre…"
+                 class="h-9 w-56 rounded-full border border-slate-200 bg-white px-3.5 text-xs focus:border-[#005596] focus:outline-none" />
+
+          <select name="prod_group"
+                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+            <option value="">Prod_Group (Todos)</option>
+            {{range .ProdGroups}}
+            <option value="{{.}}" {{if eq $.FiltroProdGroup .}}selected{{end}}>{{.}}</option>
+            {{end}}
+          </select>
+
+          <select name="shift"
+                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+            <option value="">Shift (Todos)</option>
+            {{range .Shifts}}
+            <option value="{{.}}" {{if eq $.FiltroShift .}}selected{{end}}>Shift {{.}}</option>
+            {{end}}
+          </select>
+
+          <select name="cost_center"
+                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+            <option value="">Cost Center (Todos)</option>
+            {{range .CostCenters}}
+            <option value="{{.}}" {{if eq $.FiltroCostCenter .}}selected{{end}}>{{.}}</option>
+            {{end}}
+          </select>
+
+          <select name="seniority"
+                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+            <option value="">Seniority (Todos)</option>
+            {{range .SeniorityGroups}}
+            <option value="{{.}}" {{if eq $.FiltroSeniority .}}selected{{end}}>{{.}}</option>
+            {{end}}
+          </select>
+
+          <input type="date" name="fecha" value="{{.Fecha}}"
+                 class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
+
+          <select name="turno"
+                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+            <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
+            <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
+            <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
+          </select>
+        </form>
+      </section>
+
+      <div id="pase-lista-container" class="enter-fade">
+        {{template "pase_lista_list.html" .}}
+      </div>
+    </main>
+  </div>
+</body>
+</html>

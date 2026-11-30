@@ -25,7 +25,8 @@ type DashboardHandler struct {
 // NewDashboardHandler parsea las plantillas embebidas y construye el handler.
 func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*DashboardHandler, error) {
 	funcs := template.FuncMap{
-		"mul100": func(v float64) float64 { return v * 100.0 },
+		"mul100":  func(v float64) float64 { return v * 100.0 },
+		"slice40": func() []int { return []int{40, 60, 80, 100} },
 	}
 	tmpl, err := template.New("root").Funcs(funcs).ParseFS(
 		templateFS,
@@ -51,9 +52,13 @@ type filtroDashboard struct {
 	Proceso      string
 	Supervisor   string
 	Estado       string
+	ProdGroup    string
+	Shift        string
+	CostCenter   string
+	Seniority    string
 }
 
-// ServeDashboard arma la matriz principal (Operador/Máquina x Bloques Horarios) y renderiza HTML o parcial HTMX.
+// ServeDashboard arma el dashboard 50/50 (Confection y Vulcanized), estado por máquina y pase de lista.
 func (h *DashboardHandler) ServeDashboard(w http.ResponseWriter, r *http.Request) {
 	f := parseFiltros(r)
 
@@ -66,12 +71,131 @@ func (h *DashboardHandler) ServeDashboard(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" {
 		if err := h.tmpl.ExecuteTemplate(w, "matrix.html", data); err != nil {
-			http.Error(w, "Error renderizando matriz: "+err.Error(), http.StatusInternalServerError)
+			http.Error(w, "Error renderizando tablero: "+err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
 	if err := h.tmpl.ExecuteTemplate(w, "dashboard.html", data); err != nil {
 		http.Error(w, "Error renderizando dashboard: "+err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// ServePaseLista renderiza la vista rápida de Pase de Lista para el Team Leader.
+func (h *DashboardHandler) ServePaseLista(w http.ResponseWriter, r *http.Request) {
+	f := parseFiltros(r)
+	data, err := h.buildDashboardData(r.Context(), f, "")
+	if err != nil {
+		http.Error(w, "Error cargando pase de lista: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "pase-lista-container" {
+		if err := h.tmpl.ExecuteTemplate(w, "pase_lista_list.html", data); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+		return
+	}
+	if err := h.tmpl.ExecuteTemplate(w, "pase_lista.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// SetAsistencia actualiza en 1 clic el estado de pase de lista (presente, falta, permiso).
+func (h *DashboardHandler) SetAsistencia(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "ID de asignación inválido", http.StatusBadRequest)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+	asist := strings.TrimSpace(r.FormValue("asistencia"))
+	if err := h.repo.UpdateAsignacionAsistencia(r.Context(), id, asist); err != nil {
+		http.Error(w, "Error actualizando asistencia: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	f := parseFiltrosFromForm(r)
+	if f.Fecha == "" {
+		f = parseFiltros(r)
+	}
+	h.renderTarget(w, r, f, "")
+}
+
+// QuickPaseLista pasa lista y asigna máquina/parte en 1 clic desde la vista de Pase de Lista.
+func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+	f := parseFiltrosFromForm(r)
+	opID, err1 := strconv.ParseInt(r.FormValue("operador_id"), 10, 64)
+	maqID, err2 := strconv.ParseInt(r.FormValue("maquina_id"), 10, 64)
+	npID, err3 := strconv.ParseInt(r.FormValue("numero_parte_id"), 10, 64)
+	asist := strings.TrimSpace(r.FormValue("asistencia"))
+	if err1 != nil || err2 != nil || err3 != nil || opID <= 0 || maqID <= 0 || npID <= 0 {
+		http.Error(w, "Selecciona operador, máquina y número de parte válidos", http.StatusBadRequest)
+		return
+	}
+	asig := models.AsignacionTurno{
+		Fecha:         f.Fecha,
+		Turno:         f.Turno,
+		Supervisor:    strings.TrimSpace(r.FormValue("supervisor")),
+		Asistencia:    asist,
+		OperadorID:    opID,
+		MaquinaID:     maqID,
+		NumeroParteID: npID,
+	}
+	if _, err := h.repo.CreateAsignacion(r.Context(), asig); err != nil {
+		http.Error(w, "Error registrando pase de lista: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	h.renderTarget(w, r, f, "Pase de lista actualizado.")
+}
+
+// SetOperadorExpertise actualiza el nivel de expertise (40, 60, 80, 100) directo desde la vista principal.
+func (h *DashboardHandler) SetOperadorExpertise(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "ID de operador inválido", http.StatusBadRequest)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+	exp, err := strconv.Atoi(strings.TrimSpace(r.FormValue("porcentaje_expertise")))
+	if err != nil || (exp != 40 && exp != 60 && exp != 80 && exp != 100) {
+		http.Error(w, "El expertise debe ser 40, 60, 80 o 100", http.StatusBadRequest)
+		return
+	}
+	if err := h.repo.UpdateOperadorExpertise(r.Context(), id, exp); err != nil {
+		http.Error(w, "Error actualizando expertise: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	f := parseFiltrosFromForm(r)
+	if f.Fecha == "" {
+		f = parseFiltros(r)
+	}
+	h.renderTarget(w, r, f, fmt.Sprintf("Expertise actualizado a %d%%.", exp))
+}
+
+func (h *DashboardHandler) renderTarget(w http.ResponseWriter, r *http.Request, f filtroDashboard, flash string) {
+	data, err := h.buildDashboardData(r.Context(), f, flash)
+	if err != nil {
+		http.Error(w, "Error reconstruyendo vista: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if r.Header.Get("HX-Target") == "pase-lista-container" {
+		if err := h.tmpl.ExecuteTemplate(w, "pase_lista_list.html", data); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+		return
+	}
+	if err := h.tmpl.ExecuteTemplate(w, "matrix.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
@@ -325,21 +449,46 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 
 	qLower := strings.ToLower(f.Query)
 
+	var confAcc, vulkAcc struct {
+		lineas, presentes, pzOK, scrap, conDatos int
+		brands, sumEf, sumOEE                    float64
+	}
+	maquinasEstado := make([]models.MaquinaEstadoRow, 0, len(asignaciones))
+	asigPorOperador := make(map[int64]*models.AsignacionDetalle, len(asignaciones))
+
 	for _, asig := range asignaciones {
+		aCopy := asig
+		aCopy.PzHoraMetaAjustada = kpi.MetaAjustadaPorExpertise(aCopy.PzHoraEstandar, aCopy.OperadorExpertise)
+		if _, exists := asigPorOperador[aCopy.OperadorID]; !exists {
+			asigPorOperador[aCopy.OperadorID] = &aCopy
+		}
+
 		if f.Proceso != "" && asig.MaquinaProceso != f.Proceso {
 			continue
 		}
 		if f.Supervisor != "" && !strings.EqualFold(strings.TrimSpace(asig.Supervisor), f.Supervisor) {
 			continue
 		}
+		if f.ProdGroup != "" && asig.OperadorProdGroup != f.ProdGroup {
+			continue
+		}
+		if f.Shift != "" && asig.OperadorShift != f.Shift {
+			continue
+		}
+		if f.CostCenter != "" && asig.OperadorCostCenter != f.CostCenter {
+			continue
+		}
+		if f.Seniority != "" && asig.OperadorSeniority != f.Seniority {
+			continue
+		}
 		if qLower != "" {
-			haystack := strings.ToLower(asig.MaquinaNombre + " " + asig.OperadorNombre + " " + asig.OperadorNumero + " " + asig.ParteCodigo)
+			haystack := strings.ToLower(asig.MaquinaNombre + " " + asig.OperadorNombre + " " + asig.OperadorNumero + " " + asig.ParteCodigo + " " + asig.OperadorProdGroup + " " + asig.OperadorCostCenter)
 			if !strings.Contains(haystack, qLower) {
 				continue
 			}
 		}
 
-		asig.PzHoraMetaAjustada = kpi.MetaAjustadaPorExpertise(asig.PzHoraEstandar, asig.OperadorExpertise)
+		asig.PzHoraMetaAjustada = aCopy.PzHoraMetaAjustada
 		fila := models.FilaMatriz{
 			Asignacion: asig,
 			Celdas:     make([]models.CeldaBloque, 0, len(bloques)),
@@ -385,11 +534,97 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			filasConDatos++
 		}
 
+		// Acumular 50/50 Confection vs Vulcanized
+		acc := &confAcc
+		if asig.MaquinaProceso == "Vulcanized" {
+			acc = &vulkAcc
+		}
+		acc.lineas++
+		if asig.Asistencia == "presente" {
+			acc.presentes++
+		}
+		acc.pzOK += fila.TotalPzOK
+		acc.scrap += fila.TotalScrap
+		acc.brands += fila.TotalBrands
+		if fila.SemaforoTurno != "sin_datos" {
+			acc.sumEf += fila.ProductividadTurno
+			acc.sumOEE += fila.OEETurno
+			acc.conDatos++
+		}
+
+		var scrapPct float64
+		if tot := fila.TotalPzOK + fila.TotalScrap; tot > 0 {
+			scrapPct = (float64(fila.TotalScrap) / float64(tot)) * 100.0
+		}
+		efPct := fila.ProductividadTurno * 100.0
+		oeePct := fila.OEETurno * 100.0
+		maquinasEstado = append(maquinasEstado, models.MaquinaEstadoRow{
+			AsignacionID:      asig.ID,
+			MaquinaNombre:     asig.MaquinaNombre,
+			Proceso:           asig.MaquinaProceso,
+			ParteCodigo:       asig.ParteCodigo,
+			OperadorID:        asig.OperadorID,
+			OperadorNumero:    asig.OperadorNumero,
+			OperadorNombre:    asig.OperadorNombre,
+			OperadorExpertise: asig.OperadorExpertise,
+			ProdGroup:         asig.OperadorProdGroup,
+			Shift:             asig.OperadorShift,
+			SeniorityGroup:    asig.OperadorSeniority,
+			Asistencia:        asig.Asistencia,
+			PzHoraMeta:        asig.PzHoraMetaAjustada,
+			PzHoraEstandar:    asig.PzHoraEstandar,
+			TotalPzOK:         fila.TotalPzOK,
+			TotalScrap:        fila.TotalScrap,
+			ScrapPct:          scrapPct,
+			ScrapBarPct:       clampBar(scrapPct * 10.0), // Escala visual: 10% scrap = barra llena
+			TotalBrands:       fila.TotalBrands,
+			EficienciaPct:     efPct,
+			EficienciaBarPct:  clampBar(efPct),
+			OEEPct:            oeePct,
+			OEEBarPct:         clampBar(oeePct),
+			MinutosParo:       fila.TotalMinParoTotal,
+			Semaforo:          fila.SemaforoTurno,
+		})
+
 		globales.TotalPzOK += fila.TotalPzOK
 		globales.TotalScrap += fila.TotalScrap
 		globales.TotalBrands += fila.TotalBrands
 		filas = append(filas, fila)
 	}
+
+	buildProcesoResumen := func(nombre string, a struct {
+		lineas, presentes, pzOK, scrap, conDatos int
+		brands, sumEf, sumOEE                    float64
+	}) models.ProcesoResumen {
+		var scrapPct, efPct, oeePct float64
+		if tot := a.pzOK + a.scrap; tot > 0 {
+			scrapPct = (float64(a.scrap) / float64(tot)) * 100.0
+		}
+		if a.conDatos > 0 {
+			efPct = (a.sumEf / float64(a.conDatos)) * 100.0
+			oeePct = (a.sumOEE / float64(a.conDatos)) * 100.0
+		}
+		ratio := efPct / 100.0
+		if ratio < 0 {
+			ratio = 0
+		} else if ratio > 1 {
+			ratio = 1
+		}
+		return models.ProcesoResumen{
+			Proceso:         nombre,
+			Lineas:          a.lineas,
+			Presentes:       a.presentes,
+			TotalPzOK:       a.pzOK,
+			TotalScrap:      a.scrap,
+			ScrapPct:        scrapPct,
+			TotalBrands:     a.brands,
+			EficienciaPct:   efPct,
+			OEEPct:          oeePct,
+			GaugeDashOffset: 251.33 * (1.0 - ratio),
+		}
+	}
+	confResumen := buildProcesoResumen("Confection", confAcc)
+	vulkResumen := buildProcesoResumen("Vulcanized", vulkAcc)
 
 	globales.TotalAsignaciones = len(filas)
 	if totalPz := globales.TotalPzOK + globales.TotalScrap; totalPz > 0 {
@@ -477,6 +712,46 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		return models.DashboardData{}, err
 	}
 
+	pgSet, shSet, ccSet, senSet := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
+	paseLista := make([]models.PaseListaItem, 0, len(operadores))
+	for _, op := range operadores {
+		if op.ProdGroup != "" {
+			pgSet[op.ProdGroup] = struct{}{}
+		}
+		if op.Shift != "" {
+			shSet[op.Shift] = struct{}{}
+		}
+		if op.CostCenter != "" {
+			ccSet[op.CostCenter] = struct{}{}
+		}
+		if op.SeniorityGroup != "" {
+			senSet[op.SeniorityGroup] = struct{}{}
+		}
+
+		if f.ProdGroup != "" && op.ProdGroup != f.ProdGroup {
+			continue
+		}
+		if f.Shift != "" && op.Shift != f.Shift {
+			continue
+		}
+		if f.CostCenter != "" && op.CostCenter != f.CostCenter {
+			continue
+		}
+		if f.Seniority != "" && op.SeniorityGroup != f.Seniority {
+			continue
+		}
+		if qLower != "" {
+			hay := strings.ToLower(op.NumeroEmpleado + " " + op.Nombre + " " + op.ProdGroup + " " + op.CostCenter)
+			if !strings.Contains(hay, qLower) {
+				continue
+			}
+		}
+		paseLista = append(paseLista, models.PaseListaItem{
+			Operador:   op,
+			Asignacion: asigPorOperador[op.ID],
+		})
+	}
+
 	return models.DashboardData{
 		Fecha:            f.Fecha,
 		Turno:            f.Turno,
@@ -485,8 +760,20 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		FiltroProceso:    f.Proceso,
 		FiltroSupervisor: f.Supervisor,
 		FiltroEstado:     f.Estado,
+		FiltroProdGroup:  f.ProdGroup,
+		FiltroShift:      f.Shift,
+		FiltroCostCenter: f.CostCenter,
+		FiltroSeniority:  f.Seniority,
 		Bloques:          bloques,
 		Filas:            filas,
+		MaquinasEstado:   maquinasEstado,
+		Confection:       confResumen,
+		Vulcanized:       vulkResumen,
+		PaseLista:        paseLista,
+		ProdGroups:       sortedKeys(pgSet),
+		Shifts:           sortedKeys(shSet),
+		CostCenters:      sortedKeys(ccSet),
+		SeniorityGroups:  sortedKeys(senSet),
 		TotalSinFiltro:   len(asignaciones),
 		GraficaBloques:   grafica,
 		TopMaquinas:      top,
@@ -498,6 +785,26 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		CategoriasParo:   kpi.CategoriasParo,
 		Supervisores:     kpi.SupervisoresCatalogo,
 	}, nil
+}
+
+func clampBar(pct float64) int {
+	v := int(pct + 0.5)
+	if v < 0 {
+		return 0
+	}
+	if v > 100 {
+		return 100
+	}
+	return v
+}
+
+func sortedKeys(m map[string]struct{}) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func calcularCelda(
@@ -542,6 +849,7 @@ func parseFiltros(r *http.Request) filtroDashboard {
 	return normalizeFiltros(
 		q.Get("fecha"), q.Get("turno"), q.Get("granularidad"),
 		q.Get("q"), q.Get("proceso"), q.Get("supervisor"), q.Get("estado"),
+		q.Get("prod_group"), q.Get("shift"), q.Get("cost_center"), q.Get("seniority"),
 	)
 }
 
@@ -549,10 +857,11 @@ func parseFiltrosFromForm(r *http.Request) filtroDashboard {
 	return normalizeFiltros(
 		r.FormValue("fecha"), r.FormValue("turno"), r.FormValue("granularidad"),
 		r.FormValue("q"), r.FormValue("proceso"), r.FormValue("supervisor"), r.FormValue("estado"),
+		r.FormValue("prod_group"), r.FormValue("shift"), r.FormValue("cost_center"), r.FormValue("seniority"),
 	)
 }
 
-func normalizeFiltros(fecha, turno, granularidad, query, proceso, supervisor, estado string) filtroDashboard {
+func normalizeFiltros(fecha, turno, granularidad, query, proceso, supervisor, estado, prodGroup, shift, costCenter, seniority string) filtroDashboard {
 	fecha = strings.TrimSpace(fecha)
 	if fecha == "" {
 		fecha = time.Now().Format("2006-01-02")
@@ -579,5 +888,9 @@ func normalizeFiltros(fecha, turno, granularidad, query, proceso, supervisor, es
 		Proceso:      proceso,
 		Supervisor:   strings.TrimSpace(supervisor),
 		Estado:       estado,
+		ProdGroup:    strings.TrimSpace(prodGroup),
+		Shift:        strings.TrimSpace(shift),
+		CostCenter:   strings.TrimSpace(costCenter),
+		Seniority:    strings.TrimSpace(seniority),
 	}
 }

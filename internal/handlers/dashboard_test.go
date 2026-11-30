@@ -106,12 +106,15 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	}
 	cats := NewCatalogosHandler(repo, dash.Templates())
 
-	// 1. Crear operador aprendiz al 50%
+	// 1. Crear operador aprendiz al 60% (escala 40/60/80/100)
 	opForm := url.Values{
 		"numero_empleado":      {"99001"},
 		"nombre":               {"APRENDIZ TEST"},
-		"centro_costo":         {"OPM_PROD_CK_A"},
-		"porcentaje_expertise": {"50"},
+		"prod_group":           {"OPM_PROD_CK_A"},
+		"shift":                {"A"},
+		"cost_center":          {"Confection"},
+		"seniority_group":      {"4 - 6 MONTHS"},
+		"porcentaje_expertise": {"60"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/catalogos/operadores", strings.NewReader(opForm.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -119,11 +122,11 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	req.Header.Set("HX-Target", "tabla-operadores")
 	rec := httptest.NewRecorder()
 	cats.CreateOperador(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "APRENDIZ TEST") || !strings.Contains(rec.Body.String(), "50%") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "APRENDIZ TEST") || !strings.Contains(rec.Body.String(), "60%") {
 		t.Fatalf("CreateOperador falló: code=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 2. Crear máquina y número de parte (36 pz/h)
+	// 2. Crear máquina y número de parte (30 pz/h -> 60% = 18 pz/h)
 	maqForm := url.Values{"nombre": {"CK TEST"}, "proceso": {"Confection"}}
 	reqMaq := httptest.NewRequest(http.MethodPost, "/catalogos/maquinas", strings.NewReader(maqForm.Encode()))
 	reqMaq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -136,7 +139,7 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	parteForm := url.Values{
 		"codigo":           {"CK TEST-01"},
 		"proceso":          {"Confection"},
-		"pz_hora_estandar": {"36"},
+		"pz_hora_estandar": {"30"},
 		"cavidades":        {"16"},
 		"brands_hora":      {"1.33"},
 	}
@@ -148,19 +151,23 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("CreateParte falló: code=%d", recParte.Code)
 	}
 
-	// 3. Asignar aprendiz (50% de 36 pz/h = 18 pz/h meta) y registrar 18 piezas => 100% productividad
-	asigForm := url.Values{
+	// 3. Pasar lista rápido (crea asignación y marca presente) + registrar 18 piezas => 100.0% eficiencia
+	paseForm := url.Values{
 		"fecha":           {"2026-10-16"},
 		"turno":           {"1er"},
-		"granularidad":    {"60m"},
 		"operador_id":     {"1"},
 		"maquina_id":      {"1"},
 		"numero_parte_id": {"1"},
-		"supervisor":      {"Jacobo"},
+		"asistencia":      {"presente"},
 	}
-	reqAsig := httptest.NewRequest(http.MethodPost, "/asignaciones", strings.NewReader(asigForm.Encode()))
-	reqAsig.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	dash.CreateAsignacion(httptest.NewRecorder(), reqAsig)
+	reqPase := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(paseForm.Encode()))
+	reqPase.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqPase.Header.Set("HX-Target", "pase-lista-container")
+	recPase := httptest.NewRecorder()
+	dash.QuickPaseLista(recPase, reqPase)
+	if recPase.Code != http.StatusOK || !strings.Contains(recPase.Body.String(), "CK TEST") {
+		t.Fatalf("QuickPaseLista falló: code=%d", recPase.Code)
+	}
 
 	prodForm := url.Values{
 		"asignacion_id":  {"1"},
@@ -175,8 +182,29 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	reqProd.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	recProd := httptest.NewRecorder()
 	dash.UpsertProduccion(recProd, reqProd)
-	if recProd.Code != http.StatusOK || !strings.Contains(recProd.Body.String(), "100%") {
-		t.Fatalf("aprendiz al 50%% con 18/36 pz debería dar 100%%, body=%s", recProd.Body.String())
+	if recProd.Code != http.StatusOK || !strings.Contains(recProd.Body.String(), "100.0%") {
+		t.Fatalf("aprendiz al 60%% con 18/30 pz debería dar 100.0%%, body=%s", recProd.Body.String())
+	}
+
+	// 3b. Cambiar expertise directo desde la vista principal a 80% y asistencia a permiso
+	expForm := url.Values{"porcentaje_expertise": {"80"}, "fecha": {"2026-10-16"}, "turno": {"1er"}}
+	reqExp := httptest.NewRequest(http.MethodPost, "/operadores/1/expertise", strings.NewReader(expForm.Encode()))
+	reqExp.SetPathValue("id", "1")
+	reqExp.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recExp := httptest.NewRecorder()
+	dash.SetOperadorExpertise(recExp, reqExp)
+	if recExp.Code != http.StatusOK || !strings.Contains(recExp.Body.String(), "75.0%") {
+		t.Fatalf("SetOperadorExpertise a 80%% (18/24 = 75.0%%) falló: code=%d", recExp.Code)
+	}
+
+	asistForm := url.Values{"asistencia": {"permiso"}, "fecha": {"2026-10-16"}, "turno": {"1er"}}
+	reqAsist := httptest.NewRequest(http.MethodPost, "/asignaciones/1/asistencia", strings.NewReader(asistForm.Encode()))
+	reqAsist.SetPathValue("id", "1")
+	reqAsist.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recAsist := httptest.NewRecorder()
+	dash.SetAsistencia(recAsist, reqAsist)
+	if recAsist.Code != http.StatusOK {
+		t.Fatalf("SetAsistencia falló: code=%d", recAsist.Code)
 	}
 
 	// 4. Intentar eliminar operador con asignación => mensaje amigable de FK
@@ -201,7 +229,7 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	reqVulk := httptest.NewRequest(http.MethodGet, "/?fecha=2026-10-16&turno=1er&proceso=Vulcanized", nil)
 	recVulk := httptest.NewRecorder()
 	dash.ServeDashboard(recVulk, reqVulk)
-	if recVulk.Code != http.StatusOK || !strings.Contains(recVulk.Body.String(), "Ninguna línea coincide con los filtros") {
+	if recVulk.Code != http.StatusOK || !strings.Contains(recVulk.Body.String(), "Ninguna máquina coincide con los filtros") {
 		t.Fatalf("GET / con proceso Vulcanized debería filtrar CK TEST, code=%d", recVulk.Code)
 	}
 
@@ -224,11 +252,12 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("DeleteAsignacion falló: code=%d", recDelAsig.Code)
 	}
 
-	// 8. Renderizado de las 3 vistas de catálogos
+	// 8. Renderizado de las vistas de catálogos y Pase de Lista
 	for _, tc := range []struct {
 		url string
 		fn  http.HandlerFunc
 	}{
+		{"/pase-lista", dash.ServePaseLista},
 		{"/catalogos/operadores", cats.ListOperadores},
 		{"/catalogos/maquinas", cats.ListMaquinas},
 		{"/catalogos/partes", cats.ListPartes},

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"html/template"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -23,12 +24,20 @@ func NewCatalogosHandler(repo *repository.Repository, tmpl *template.Template) *
 }
 
 type operadoresVM struct {
-	ActiveTab  string
-	Query      string
-	Nivel      string
-	ErrorMsg   string
-	SuccessMsg string
-	Operadores []models.Operador
+	ActiveTab       string
+	Query           string
+	Nivel           string
+	ProdGroup       string
+	Shift           string
+	CostCenter      string
+	Seniority       string
+	ProdGroups      []string
+	Shifts          []string
+	CostCenters     []string
+	SeniorityGroups []string
+	ErrorMsg        string
+	SuccessMsg      string
+	Operadores      []models.Operador
 }
 
 type maquinasVM struct {
@@ -54,39 +63,43 @@ type partesVM struct {
 func (h *CatalogosHandler) ListOperadores(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	nivel := strings.TrimSpace(r.URL.Query().Get("nivel"))
-	h.renderOperadores(w, r, q, nivel, "", "")
+	pg := strings.TrimSpace(r.URL.Query().Get("prod_group"))
+	sh := strings.TrimSpace(r.URL.Query().Get("shift"))
+	cc := strings.TrimSpace(r.URL.Query().Get("cost_center"))
+	sen := strings.TrimSpace(r.URL.Query().Get("seniority"))
+	h.renderOperadores(w, r, q, nivel, pg, sh, cc, sen, "", "")
 }
 
 func (h *CatalogosHandler) CreateOperador(w http.ResponseWriter, r *http.Request) {
 	op, q, nivel, errMsg := parseOperadorForm(r)
 	if errMsg != "" {
-		h.renderOperadores(w, r, q, nivel, errMsg, "")
+		h.renderOperadores(w, r, q, nivel, "", "", "", "", errMsg, "")
 		return
 	}
 	if err := h.repo.CreateOperador(r.Context(), op); err != nil {
-		h.renderOperadores(w, r, q, nivel, formatRepoError(err), "")
+		h.renderOperadores(w, r, q, nivel, "", "", "", "", formatRepoError(err), "")
 		return
 	}
-	h.renderOperadores(w, r, q, nivel, "", "Operador creado correctamente.")
+	h.renderOperadores(w, r, q, nivel, "", "", "", "", "", "Operador creado correctamente.")
 }
 
 func (h *CatalogosHandler) UpdateOperador(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		h.renderOperadores(w, r, "", "", "ID de operador inválido.", "")
+		h.renderOperadores(w, r, "", "", "", "", "", "", "ID de operador inválido.", "")
 		return
 	}
 	op, q, nivel, errMsg := parseOperadorForm(r)
 	if errMsg != "" {
-		h.renderOperadores(w, r, q, nivel, errMsg, "")
+		h.renderOperadores(w, r, q, nivel, "", "", "", "", errMsg, "")
 		return
 	}
 	op.ID = id
 	if err := h.repo.UpdateOperador(r.Context(), op); err != nil {
-		h.renderOperadores(w, r, q, nivel, formatRepoError(err), "")
+		h.renderOperadores(w, r, q, nivel, "", "", "", "", formatRepoError(err), "")
 		return
 	}
-	h.renderOperadores(w, r, q, nivel, "", "Operador actualizado.")
+	h.renderOperadores(w, r, q, nivel, "", "", "", "", "", "Operador actualizado.")
 }
 
 func (h *CatalogosHandler) DeleteOperador(w http.ResponseWriter, r *http.Request) {
@@ -94,42 +107,82 @@ func (h *CatalogosHandler) DeleteOperador(w http.ResponseWriter, r *http.Request
 	nivel := strings.TrimSpace(r.URL.Query().Get("nivel"))
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		h.renderOperadores(w, r, q, nivel, "ID de operador inválido.", "")
+		h.renderOperadores(w, r, q, nivel, "", "", "", "", "ID de operador inválido.", "")
 		return
 	}
 	if err := h.repo.DeleteOperador(r.Context(), id); err != nil {
-		h.renderOperadores(w, r, q, nivel, formatRepoError(err), "")
+		h.renderOperadores(w, r, q, nivel, "", "", "", "", formatRepoError(err), "")
 		return
 	}
-	h.renderOperadores(w, r, q, nivel, "", "Operador eliminado.")
+	h.renderOperadores(w, r, q, nivel, "", "", "", "", "", "Operador eliminado.")
 }
 
-func (h *CatalogosHandler) renderOperadores(w http.ResponseWriter, r *http.Request, q, nivel, errMsg, okMsg string) {
+func (h *CatalogosHandler) renderOperadores(w http.ResponseWriter, r *http.Request, q, nivel, pg, sh, cc, sen, errMsg, okMsg string) {
+	allOps, err := h.repo.ListOperadores(r.Context())
+	if err != nil {
+		http.Error(w, "Error consultando operadores: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	pgSet, shSet, ccSet, senSet := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
+	for _, o := range allOps {
+		if o.ProdGroup != "" {
+			pgSet[o.ProdGroup] = struct{}{}
+		}
+		if o.Shift != "" {
+			shSet[o.Shift] = struct{}{}
+		}
+		if o.CostCenter != "" {
+			ccSet[o.CostCenter] = struct{}{}
+		}
+		if o.SeniorityGroup != "" {
+			senSet[o.SeniorityGroup] = struct{}{}
+		}
+	}
+
 	ops, err := h.repo.SearchOperadores(r.Context(), q)
 	if err != nil {
 		http.Error(w, "Error consultando operadores: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if nivel == "aprendiz" || nivel == "estandar" {
-		filtered := make([]models.Operador, 0, len(ops))
-		for _, o := range ops {
-			if nivel == "aprendiz" && o.PorcentajeExpertise < 100 {
-				filtered = append(filtered, o)
-			} else if nivel == "estandar" && o.PorcentajeExpertise == 100 {
-				filtered = append(filtered, o)
-			}
+
+	filtered := make([]models.Operador, 0, len(ops))
+	for _, o := range ops {
+		if nivel == "aprendiz" && o.PorcentajeExpertise >= 100 {
+			continue
 		}
-		ops = filtered
-	} else {
-		nivel = ""
+		if nivel == "estandar" && o.PorcentajeExpertise != 100 {
+			continue
+		}
+		if pg != "" && o.ProdGroup != pg {
+			continue
+		}
+		if sh != "" && o.Shift != sh {
+			continue
+		}
+		if cc != "" && o.CostCenter != cc {
+			continue
+		}
+		if sen != "" && o.SeniorityGroup != sen {
+			continue
+		}
+		filtered = append(filtered, o)
 	}
+
 	vm := operadoresVM{
-		ActiveTab:  "operadores",
-		Query:      q,
-		Nivel:      nivel,
-		ErrorMsg:   errMsg,
-		SuccessMsg: okMsg,
-		Operadores: ops,
+		ActiveTab:       "operadores",
+		Query:           q,
+		Nivel:           nivel,
+		ProdGroup:       pg,
+		Shift:           sh,
+		CostCenter:      cc,
+		Seniority:       sen,
+		ProdGroups:      sortedSetKeys(pgSet),
+		Shifts:          sortedSetKeys(shSet),
+		CostCenters:     sortedSetKeys(ccSet),
+		SeniorityGroups: sortedSetKeys(senSet),
+		ErrorMsg:        errMsg,
+		SuccessMsg:      okMsg,
+		Operadores:      filtered,
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "tabla-operadores" {
@@ -143,6 +196,15 @@ func (h *CatalogosHandler) renderOperadores(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+func sortedSetKeys(m map[string]struct{}) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func parseOperadorForm(r *http.Request) (models.Operador, string, string, string) {
 	if err := r.ParseForm(); err != nil {
 		return models.Operador{}, "", "", "Formulario inválido."
@@ -151,18 +213,36 @@ func parseOperadorForm(r *http.Request) (models.Operador, string, string, string
 	nivel := strings.TrimSpace(r.FormValue("nivel"))
 	num := strings.TrimSpace(r.FormValue("numero_empleado"))
 	nombre := strings.TrimSpace(r.FormValue("nombre"))
-	cc := strings.TrimSpace(r.FormValue("centro_costo"))
+	pg := strings.TrimSpace(r.FormValue("prod_group"))
+	sh := strings.TrimSpace(r.FormValue("shift"))
+	cc := strings.TrimSpace(r.FormValue("cc"))
+	costCenter := strings.TrimSpace(r.FormValue("cost_center"))
+	sen := strings.TrimSpace(r.FormValue("seniority_group"))
+	gender := strings.TrimSpace(r.FormValue("gender"))
+	pos := strings.TrimSpace(r.FormValue("position"))
+	fullCC := strings.TrimSpace(r.FormValue("full_cost_center"))
+	if fullCC == "" && cc != "" && costCenter != "" {
+		fullCC = cc + "-" + costCenter
+	}
 	exp, err := strconv.Atoi(strings.TrimSpace(r.FormValue("porcentaje_expertise")))
 	if num == "" || nombre == "" {
 		return models.Operador{}, q, nivel, "Número de empleado y nombre son obligatorios."
 	}
-	if err != nil || exp < 1 || exp > 100 {
-		return models.Operador{}, q, nivel, "El porcentaje de expertise debe estar entre 1 y 100."
+	if err != nil || (exp != 40 && exp != 60 && exp != 80 && exp != 100) {
+		return models.Operador{}, q, nivel, "El porcentaje de expertise debe ser 40, 60, 80 o 100."
 	}
 	return models.Operador{
 		NumeroEmpleado:      num,
 		Nombre:              nombre,
-		CentroCosto:         cc,
+		Gender:              gender,
+		SeniorityGroup:      sen,
+		ProdGroup:           pg,
+		Shift:               sh,
+		Position:            pos,
+		CC:                  cc,
+		CostCenter:          costCenter,
+		FullCostCenter:      fullCC,
+		CentroCosto:         pg,
 		PorcentajeExpertise: exp,
 	}, q, nivel, ""
 }

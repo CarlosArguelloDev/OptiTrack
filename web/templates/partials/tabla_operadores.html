@@ -12,40 +12,53 @@
       <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
         <tr>
           <th class="px-4 py-3 text-left">Nómina</th>
-          <th class="px-4 py-3 text-left">Nombre</th>
-          <th class="px-4 py-3 text-left">Centro de Costo</th>
-          <th class="px-4 py-3 text-left">Expertise (Meta)</th>
+          <th class="px-4 py-3 text-left">Nombre / Gender</th>
+          <th class="px-4 py-3 text-left">Seniority Group</th>
+          <th class="px-4 py-3 text-left">Prod_Group · Shift</th>
+          <th class="px-4 py-3 text-left">Cost Center</th>
+          <th class="px-4 py-3 text-left">Expertise (40/60/80/100)</th>
           <th class="px-4 py-3 text-right">Acciones</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200/70">
         {{if eq (len .Operadores) 0}}
         <tr>
-          <td colspan="5" class="px-4 py-8 text-center text-slate-500">No se encontraron operadores.</td>
+          <td colspan="7" class="px-4 py-8 text-center text-slate-500">No se encontraron operadores.</td>
         </tr>
         {{end}}
         {{range .Operadores}}
         <tr class="hover:bg-slate-50/70 transition-colors">
           <td class="px-4 py-2.5 font-mono font-semibold text-slate-900">{{.NumeroEmpleado}}</td>
-          <td class="px-4 py-2.5 text-slate-800 font-medium">{{.Nombre}}</td>
-          <td class="px-4 py-2.5 text-slate-500">{{.CentroCosto}}</td>
           <td class="px-4 py-2.5">
-            <div class="flex items-center gap-2.5">
-              <div class="w-24 h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="text-slate-900 font-semibold">{{.Nombre}}</div>
+            <div class="text-[10px] text-slate-400">{{if .Gender}}{{.Gender}}{{end}}{{if .Position}} · {{.Position}}{{end}}</div>
+          </td>
+          <td class="px-4 py-2.5">
+            {{if .SeniorityGroup}}
+            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">{{.SeniorityGroup}}</span>
+            {{else}}<span class="text-slate-400">—</span>{{end}}
+          </td>
+          <td class="px-4 py-2.5">
+            <div class="flex items-center gap-1.5">
+              {{if .ProdGroup}}<span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">{{.ProdGroup}}</span>{{end}}
+              {{if .Shift}}<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{{.Shift}}</span>{{end}}
+            </div>
+          </td>
+          <td class="px-4 py-2.5 text-slate-600">{{if .FullCostCenter}}{{.FullCostCenter}}{{else}}{{.CentroCosto}}{{end}}</td>
+          <td class="px-4 py-2.5">
+            <div class="flex items-center gap-2">
+              <div class="w-20 h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div class="h-full rounded-full {{if lt .PorcentajeExpertise 100}}bg-amber-400{{else}}bg-[#005596]{{end}}"
                      style="width: {{.PorcentajeExpertise}}%"></div>
               </div>
               <span class="font-bold tabular-nums {{if lt .PorcentajeExpertise 100}}text-amber-700{{else}}text-slate-800{{end}}">
                 {{.PorcentajeExpertise}}%
               </span>
-              {{if lt .PorcentajeExpertise 100}}
-              <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Aprendiz</span>
-              {{end}}
             </div>
           </td>
           <td class="px-4 py-2.5 text-right space-x-3 whitespace-nowrap">
             <button type="button"
-                    onclick="abrirModalOperador('{{.ID}}', '{{.NumeroEmpleado}}', '{{.Nombre}}', '{{.CentroCosto}}', '{{.PorcentajeExpertise}}')"
+                    onclick="abrirModalOperador('{{.ID}}', '{{.NumeroEmpleado}}', '{{.Nombre}}', '{{.Gender}}', '{{.SeniorityGroup}}', '{{.ProdGroup}}', '{{.Shift}}', '{{.Position}}', '{{.CC}}', '{{.CostCenter}}', '{{.PorcentajeExpertise}}')"
                     class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
             <button type="button"
                     hx-delete="/catalogos/operadores/{{.ID}}?q={{$.Query}}&nivel={{$.Nivel}}"
