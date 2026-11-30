@@ -1,56 +1,63 @@
 {{define "tabla_partes.html"}}
 {{if .ErrorMsg}}
-<div class="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-[#E31E24]">{{.ErrorMsg}}</div>
+<div class="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-[#E31E24]">{{.ErrorMsg}}</div>
 {{end}}
 {{if .SuccessMsg}}
-<div class="mb-3 rounded-2xl border border-[#005596]/20 bg-[#EBF3FA] px-4 py-2.5 text-xs font-medium text-[#005596]">{{.SuccessMsg}}</div>
+<div class="mx-4 mt-3 rounded-xl border border-[#005596]/20 bg-[#EBF3FA] px-3.5 py-2 text-xs font-medium text-[#005596]">{{.SuccessMsg}}</div>
 {{end}}
 
-<div class="card-surface overflow-hidden">
-  <div class="overflow-x-auto">
-    <table class="min-w-full divide-y divide-slate-200/80 text-xs">
-      <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
-        <tr>
-          <th class="px-4 py-3 text-left">Código</th>
-          <th class="px-4 py-3 text-left">Proceso</th>
-          <th class="px-4 py-3 text-right">Pz / Hora Estándar</th>
-          <th class="px-4 py-3 text-right">Cavidades (Pz / Brand)</th>
-          <th class="px-4 py-3 text-right">Brands / Hora</th>
-          <th class="px-4 py-3 text-right">Acciones</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-200/70">
-        {{if eq (len .NumerosParte) 0}}
-        <tr>
-          <td colspan="6" class="px-4 py-8 text-center text-slate-500">No se encontraron números de parte.</td>
-        </tr>
-        {{end}}
-        {{range .NumerosParte}}
-        <tr class="hover:bg-slate-50/70 transition-colors">
-          <td class="px-4 py-2.5 font-mono font-bold text-slate-900">{{.Codigo}}</td>
-          <td class="px-4 py-2.5">
-            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">
-              {{.Proceso}}
-            </span>
-          </td>
-          <td class="px-4 py-2.5 text-right font-mono tabular-nums">{{printf "%.1f" .PzHoraEstandar}}</td>
-          <td class="px-4 py-2.5 text-right font-mono tabular-nums">{{.Cavidades}}</td>
-          <td class="px-4 py-2.5 text-right font-mono tabular-nums">{{printf "%.2f" .BrandsHora}}</td>
-          <td class="px-4 py-2.5 text-right space-x-3 whitespace-nowrap">
-            <button type="button"
-                    onclick="abrirModalParte('{{.ID}}', '{{.Codigo}}', '{{.Proceso}}', '{{.PzHoraEstandar}}', '{{.Cavidades}}', '{{.BrandsHora}}')"
-                    class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
-            <button type="button"
-                    hx-delete="/catalogos/partes/{{.ID}}?q={{$.Query}}&proceso={{$.Proceso}}"
-                    hx-target="#tabla-partes"
-                    hx-swap="innerHTML"
-                    hx-confirm="¿Eliminar el número de parte {{.Codigo}}?"
-                    class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
-          </td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
+<div class="overflow-x-auto">
+  <table class="min-w-full border-collapse text-xs">
+    <thead>
+      <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+        <th class="dg-th dg-pin w-10 px-3 py-2.5 text-center">
+          <input type="checkbox" class="dg-select-all rounded border-slate-300 accent-[#005596]" />
+        </th>
+        <th data-col="Código" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[160px]">Código</th>
+        <th data-col="Proceso" class="dg-th px-3 py-2.5 text-left min-w-[130px]">Proceso</th>
+        <th data-col="Pz/Hora" class="dg-th px-3 py-2.5 text-right min-w-[130px]">Pz / Hora Estándar</th>
+        <th data-col="Cavidades" class="dg-th px-3 py-2.5 text-right min-w-[140px]">Cavidades (Pz/Brand)</th>
+        <th data-col="Brands/Hr" class="dg-th px-3 py-2.5 text-right min-w-[120px]">Brands / Hora</th>
+        <th class="dg-th px-3 py-2.5 text-right min-w-[120px]">Acciones</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200/70">
+      {{if eq (len .NumerosParte) 0}}
+      <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No se encontraron números de parte.</td></tr>
+      {{end}}
+      {{range .NumerosParte}}
+      <tr data-row class="hover:bg-slate-50/70 transition-colors">
+        <td class="px-3 py-2.5 text-center"><input type="checkbox" class="dg-row-cb rounded border-slate-300 accent-[#005596]" /></td>
+        <td class="px-3 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">{{.Codigo}}</td>
+        <td class="px-3 py-2.5" data-group-val="{{.Proceso}}">
+          <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.Proceso}}</span>
+        </td>
+        <td class="px-3 py-2.5 text-right font-mono tabular-nums" data-sort-val="{{printf "%.2f" .PzHoraEstandar}}">{{printf "%.1f" .PzHoraEstandar}}</td>
+        <td class="px-3 py-2.5 text-right font-mono tabular-nums" data-sort-val="{{.Cavidades}}">{{.Cavidades}}</td>
+        <td class="px-3 py-2.5 text-right font-mono tabular-nums" data-sort-val="{{printf "%.2f" .BrandsHora}}">{{printf "%.2f" .BrandsHora}}</td>
+        <td class="px-3 py-2.5 text-right space-x-3 whitespace-nowrap">
+          <button type="button" onclick="abrirModalParte('{{.ID}}', '{{.Codigo}}', '{{.Proceso}}', '{{.PzHoraEstandar}}', '{{.Cavidades}}', '{{.BrandsHora}}')" class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
+          <button type="button" hx-delete="/catalogos/partes/{{.ID}}?q={{$.Query}}&proceso={{$.Proceso}}" hx-target="#tabla-partes" hx-swap="innerHTML" hx-confirm="¿Eliminar el número de parte {{.Codigo}}?" class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+<div class="px-4 py-2.5 border-t border-slate-200/80 flex items-center justify-end gap-4 text-xs text-slate-500 bg-white">
+  <div class="flex items-center gap-2">
+    <span>Mostrar por página</span>
+    <select class="dg-page-size h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700">
+      <option value="15">15</option>
+      <option value="25" selected>25</option>
+      <option value="50">50</option>
+      <option value="all">Todos</option>
+    </select>
+  </div>
+  <span class="dg-range tabular-nums font-medium text-slate-700"></span>
+  <div class="flex items-center gap-1">
+    <button type="button" class="dg-btn dg-prev !h-7 !px-2">◂</button>
+    <button type="button" class="dg-btn dg-next !h-7 !px-2">▸</button>
   </div>
 </div>
 {{end}}

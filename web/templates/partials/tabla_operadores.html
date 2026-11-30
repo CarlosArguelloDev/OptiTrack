@@ -1,76 +1,92 @@
 {{define "tabla_operadores.html"}}
 {{if .ErrorMsg}}
-<div class="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-[#E31E24]">{{.ErrorMsg}}</div>
+<div class="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-[#E31E24]">{{.ErrorMsg}}</div>
 {{end}}
 {{if .SuccessMsg}}
-<div class="mb-3 rounded-2xl border border-[#005596]/20 bg-[#EBF3FA] px-4 py-2.5 text-xs font-medium text-[#005596]">{{.SuccessMsg}}</div>
+<div class="mx-4 mt-3 rounded-xl border border-[#005596]/20 bg-[#EBF3FA] px-3.5 py-2 text-xs font-medium text-[#005596]">{{.SuccessMsg}}</div>
 {{end}}
 
-<div class="card-surface overflow-hidden">
-  <div class="overflow-x-auto">
-    <table class="min-w-full divide-y divide-slate-200/80 text-xs">
-      <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
-        <tr>
-          <th class="px-4 py-3 text-left">Nómina</th>
-          <th class="px-4 py-3 text-left">Nombre / Gender</th>
-          <th class="px-4 py-3 text-left">Seniority Group</th>
-          <th class="px-4 py-3 text-left">Prod_Group · Shift</th>
-          <th class="px-4 py-3 text-left">Cost Center</th>
-          <th class="px-4 py-3 text-left">Expertise (40/60/80/100)</th>
-          <th class="px-4 py-3 text-right">Acciones</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-200/70">
-        {{if eq (len .Operadores) 0}}
-        <tr>
-          <td colspan="7" class="px-4 py-8 text-center text-slate-500">No se encontraron operadores.</td>
-        </tr>
-        {{end}}
-        {{range .Operadores}}
-        <tr class="hover:bg-slate-50/70 transition-colors">
-          <td class="px-4 py-2.5 font-mono font-semibold text-slate-900">{{.NumeroEmpleado}}</td>
-          <td class="px-4 py-2.5">
-            <div class="text-slate-900 font-semibold">{{.Nombre}}</div>
-            <div class="text-[10px] text-slate-400">{{if .Gender}}{{.Gender}}{{end}}{{if .Position}} · {{.Position}}{{end}}</div>
-          </td>
-          <td class="px-4 py-2.5">
-            {{if .SeniorityGroup}}
-            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">{{.SeniorityGroup}}</span>
-            {{else}}<span class="text-slate-400">—</span>{{end}}
-          </td>
-          <td class="px-4 py-2.5">
-            <div class="flex items-center gap-1.5">
-              {{if .ProdGroup}}<span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">{{.ProdGroup}}</span>{{end}}
-              {{if .Shift}}<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{{.Shift}}</span>{{end}}
+<div class="overflow-x-auto">
+  <table class="min-w-full border-collapse text-xs">
+    <thead>
+      <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+        <th class="dg-th dg-pin w-10 px-3 py-2.5 text-center">
+          <input type="checkbox" class="dg-select-all rounded border-slate-300 accent-[#005596]" />
+        </th>
+        <th data-col="Nómina" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[105px]">Nómina</th>
+        <th data-col="Nombre" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[215px]">Nombre</th>
+        <th data-col="Seniority" class="dg-th px-3 py-2.5 text-left min-w-[125px]">Seniority</th>
+        <th data-col="Prod_Group" class="dg-th px-3 py-2.5 text-left min-w-[140px]">Prod_Group</th>
+        <th data-col="Shift" class="dg-th px-3 py-2.5 text-center min-w-[80px]">Shift</th>
+        <th data-col="Cost Center" class="dg-th px-3 py-2.5 text-left min-w-[180px]">Cost Center</th>
+        <th data-col="Expertise" class="dg-th px-3 py-2.5 text-left min-w-[130px]">Expertise</th>
+        <th class="dg-th px-3 py-2.5 text-right min-w-[110px]">Acciones</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200/70">
+      {{if eq (len .Operadores) 0}}
+      <tr>
+        <td colspan="9" class="px-4 py-8 text-center text-slate-500">No se encontraron operadores.</td>
+      </tr>
+      {{end}}
+      {{range .Operadores}}
+      <tr data-row class="hover:bg-slate-50/70 transition-colors">
+        <td class="px-3 py-2.5 text-center"><input type="checkbox" class="dg-row-cb rounded border-slate-300 accent-[#005596]" /></td>
+        <td class="px-3 py-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap">{{.NumeroEmpleado}}</td>
+        <td class="px-3 py-2.5 whitespace-nowrap">
+          <div class="text-slate-900 font-semibold">{{.Nombre}}</div>
+          <div class="text-[10px] text-slate-400">{{if .Gender}}{{.Gender}}{{end}}{{if .Position}} · {{.Position}}{{end}}</div>
+        </td>
+        <td class="px-3 py-2.5" data-group-val="{{.SeniorityGroup}}">
+          {{if .SeniorityGroup}}<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">{{.SeniorityGroup}}</span>{{else}}—{{end}}
+        </td>
+        <td class="px-3 py-2.5" data-group-val="{{.ProdGroup}}">
+          {{if .ProdGroup}}<span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">{{.ProdGroup}}</span>{{else}}—{{end}}
+        </td>
+        <td class="px-3 py-2.5 text-center" data-group-val="{{.Shift}}">
+          {{if .Shift}}<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{{.Shift}}</span>{{else}}—{{end}}
+        </td>
+        <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap" data-group-val="{{.CostCenter}}">
+          {{if .FullCostCenter}}{{.FullCostCenter}}{{else}}{{.CentroCosto}}{{end}}
+        </td>
+        <td class="px-3 py-2.5" data-sort-val="{{.PorcentajeExpertise}}" data-group-val="{{.PorcentajeExpertise}}%">
+          <div class="flex items-center gap-2">
+            <div class="w-16 h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full {{if lt .PorcentajeExpertise 100}}bg-amber-400{{else}}bg-[#005596]{{end}}" style="width: {{.PorcentajeExpertise}}%"></div>
             </div>
-          </td>
-          <td class="px-4 py-2.5 text-slate-600">{{if .FullCostCenter}}{{.FullCostCenter}}{{else}}{{.CentroCosto}}{{end}}</td>
-          <td class="px-4 py-2.5">
-            <div class="flex items-center gap-2">
-              <div class="w-20 h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div class="h-full rounded-full {{if lt .PorcentajeExpertise 100}}bg-amber-400{{else}}bg-[#005596]{{end}}"
-                     style="width: {{.PorcentajeExpertise}}%"></div>
-              </div>
-              <span class="font-bold tabular-nums {{if lt .PorcentajeExpertise 100}}text-amber-700{{else}}text-slate-800{{end}}">
-                {{.PorcentajeExpertise}}%
-              </span>
-            </div>
-          </td>
-          <td class="px-4 py-2.5 text-right space-x-3 whitespace-nowrap">
-            <button type="button"
-                    onclick="abrirModalOperador('{{.ID}}', '{{.NumeroEmpleado}}', '{{.Nombre}}', '{{.Gender}}', '{{.SeniorityGroup}}', '{{.ProdGroup}}', '{{.Shift}}', '{{.Position}}', '{{.CC}}', '{{.CostCenter}}', '{{.PorcentajeExpertise}}')"
-                    class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
-            <button type="button"
-                    hx-delete="/catalogos/operadores/{{.ID}}?q={{$.Query}}&nivel={{$.Nivel}}"
-                    hx-target="#tabla-operadores"
-                    hx-swap="innerHTML"
-                    hx-confirm="¿Eliminar al operador {{.Nombre}}?"
-                    class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
-          </td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
+            <span class="font-bold tabular-nums {{if lt .PorcentajeExpertise 100}}text-amber-700{{else}}text-slate-800{{end}}">{{.PorcentajeExpertise}}%</span>
+          </div>
+        </td>
+        <td class="px-3 py-2.5 text-right space-x-2.5 whitespace-nowrap">
+          <button type="button"
+                  onclick="abrirModalOperador('{{.ID}}', '{{.NumeroEmpleado}}', '{{.Nombre}}', '{{.Gender}}', '{{.SeniorityGroup}}', '{{.ProdGroup}}', '{{.Shift}}', '{{.Position}}', '{{.CC}}', '{{.CostCenter}}', '{{.PorcentajeExpertise}}')"
+                  class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
+          <button type="button"
+                  hx-delete="/catalogos/operadores/{{.ID}}?q={{$.Query}}&nivel={{$.Nivel}}"
+                  hx-target="#tabla-operadores"
+                  hx-swap="innerHTML"
+                  hx-confirm="¿Eliminar al operador {{.Nombre}}?"
+                  class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+<div class="px-4 py-2.5 border-t border-slate-200/80 flex items-center justify-end gap-4 text-xs text-slate-500 bg-white">
+  <div class="flex items-center gap-2">
+    <span>Mostrar por página</span>
+    <select class="dg-page-size h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700">
+      <option value="15">15</option>
+      <option value="25" selected>25</option>
+      <option value="50">50</option>
+      <option value="all">Todos</option>
+    </select>
+  </div>
+  <span class="dg-range tabular-nums font-medium text-slate-700"></span>
+  <div class="flex items-center gap-1">
+    <button type="button" class="dg-btn dg-prev !h-7 !px-2">◂</button>
+    <button type="button" class="dg-btn dg-next !h-7 !px-2">▸</button>
   </div>
 </div>
 {{end}}

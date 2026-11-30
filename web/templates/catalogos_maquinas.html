@@ -9,7 +9,7 @@
 <body class="h-full">
   <div class="min-h-full flex flex-col">
     <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-      <div class="mx-auto max-w-[1400px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <a href="/" class="flex items-center gap-3 shrink-0">
           <img src="/static/optibelt-logo.png" alt="Optibelt" class="h-9 w-auto object-contain" />
           <div class="hidden sm:block border-l border-slate-200 pl-3">
@@ -26,30 +26,64 @@
       <div class="md:hidden px-4 pb-2.5 flex justify-center overflow-x-auto">{{template "nav.html" .ActiveTab}}</div>
     </header>
 
-    <main class="flex-1 mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-6 space-y-4">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 enter-fade">
+    <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 enter-fade">
         <div>
-          <h1 class="text-lg font-bold text-slate-900">Catálogo de Máquinas</h1>
+          <h1 class="text-xl font-bold text-slate-900">Catálogo de Máquinas</h1>
           <p class="text-xs text-slate-500">Equipos de Confection y Vulcanized disponibles para asignación de turno.</p>
         </div>
-        <form hx-get="/catalogos/maquinas"
-              hx-target="#tabla-maquinas"
-              hx-swap="innerHTML"
-              hx-trigger="change, input from:#maq-search delay:250ms"
-              class="flex flex-wrap items-center gap-2">
-          <input id="maq-search" type="search" name="q" value="{{.Query}}" placeholder="Buscar máquina…"
-                 class="h-9 w-56 rounded-full border border-slate-200 bg-white px-3.5 text-xs focus:border-[#005596] focus:outline-none" />
-          <select name="proceso" id="maq-filtro-proc"
-                  class="h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-            <option value="" {{if eq .Proceso ""}}selected{{end}}>Todos los procesos</option>
-            <option value="Confection" {{if eq .Proceso "Confection"}}selected{{end}}>Confection</option>
-            <option value="Vulcanized" {{if eq .Proceso "Vulcanized"}}selected{{end}}>Vulcanized</option>
-          </select>
-        </form>
+        <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
       </div>
 
-      <div id="tabla-maquinas" class="enter-fade">
-        {{template "tabla_maquinas.html" .}}
+      <form id="filtros-maq"
+            hx-get="/catalogos/maquinas"
+            hx-target="#tabla-maquinas"
+            hx-swap="innerHTML"
+            hx-trigger="change, input from:#maq-search delay:250ms">
+      </form>
+
+      <div class="dg-card enter-fade" data-dg="maquinas">
+        <div class="px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 class="text-sm font-bold text-slate-900">Equipos</h2>
+            <span class="dg-group-bar hidden inline-flex items-center gap-1.5 rounded-md bg-[#EBF3FA] px-2 py-0.5 text-[11px] font-semibold text-[#005596]">
+              Agrupado por: <span class="dg-group-name"></span>
+              <button type="button" class="dg-clear-group ml-1 hover:underline cursor-pointer">✕</button>
+            </span>
+            <button type="button" class="dg-reset-cols hidden text-[11px] font-semibold text-[#005596] hover:underline cursor-pointer">↺ Restaurar columnas</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative">
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input id="maq-search" type="search" name="q" form="filtros-maq" value="{{.Query}}" placeholder="Search..."
+                     class="h-8 w-48 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs focus:border-[#005596] focus:outline-none" />
+            </div>
+            <div class="relative dg-pop-wrap">
+              <button type="button" onclick="toggleDGPopover('dg-filter-maq')" class="dg-btn">
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                </svg>
+                <span>Filter</span>
+              </button>
+              <div id="dg-filter-maq" class="dg-popover hidden absolute right-0 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white p-3 shadow-xl z-40">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Proceso</label>
+                <select name="proceso" form="filtros-maq" id="maq-filtro-proc" class="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+                  <option value="">Todos</option>
+                  <option value="Confection" {{if eq .Proceso "Confection"}}selected{{end}}>Confection</option>
+                  <option value="Vulcanized" {{if eq .Proceso "Vulcanized"}}selected{{end}}>Vulcanized</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" class="dg-btn dg-export" title="Exportar CSV">
+              <svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="tabla-maquinas">{{template "tabla_maquinas.html" .}}</div>
       </div>
     </main>
   </div>
