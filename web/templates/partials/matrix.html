@@ -8,7 +8,6 @@
 
 <!-- Dashboard 50/50: Mitad Confection / Mitad Vulcanized -->
 <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5 enter-fade">
-  <!-- Panel Confection (50%) -->
   <div class="card-surface card-hover p-5">
     <div class="flex items-center justify-between mb-4">
       <div class="flex items-center gap-2.5">
@@ -22,7 +21,6 @@
         OEE {{printf "%.1f%%" .Confection.OEEPct}}
       </span>
     </div>
-
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
       <div class="flex flex-col items-center justify-center">
         <svg viewBox="0 0 200 112" class="w-40 h-24 overflow-visible">
@@ -53,7 +51,6 @@
     </div>
   </div>
 
-  <!-- Panel Vulcanized (50%) -->
   <div class="card-surface card-hover p-5">
     <div class="flex items-center justify-between mb-4">
       <div class="flex items-center gap-2.5">
@@ -67,7 +64,6 @@
         OEE {{printf "%.1f%%" .Vulcanized.OEEPct}}
       </span>
     </div>
-
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
       <div class="flex flex-col items-center justify-center">
         <svg viewBox="0 0 200 112" class="w-40 h-24 overflow-visible">
@@ -129,114 +125,163 @@
   </div>
 </section>
 
-<!-- Tabla de Estado por Máquina: SOLO información técnica y gráficas horizontales de máquina -->
-<section class="card-surface overflow-hidden enter-fade">
-  <div class="px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
-    <div class="flex flex-wrap items-center gap-4 text-xs">
-      <span class="font-bold text-slate-900">Estado por Máquina — Gráficas Horizontales</span>
-      <div class="flex items-center gap-3 text-[11px] text-slate-500">
-        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> Óptimo ≥85%</span>
-        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400"></span> Alerta 70–84%</span>
-        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-[#E31E24]"></span> Crítico &lt;70%</span>
-        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-slate-300"></span> Sin datos</span>
-      </div>
+<!-- Data Grid: Estado por Máquina (estilo Enterprise Table) -->
+<section class="dg-card enter-fade" data-dg="estado-maquinas">
+  <!-- Toolbar integrado -->
+  <div class="px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+    <div class="flex flex-wrap items-center gap-3">
+      <h2 class="text-sm font-bold text-slate-900">Estado por Máquina</h2>
+      <span class="dg-group-bar hidden inline-flex items-center gap-1.5 rounded-md bg-[#EBF3FA] px-2 py-0.5 text-[11px] font-semibold text-[#005596]">
+        Agrupado por: <span class="dg-group-name"></span>
+        <button type="button" class="dg-clear-group ml-1 hover:underline cursor-pointer">✕</button>
+      </span>
+      <button type="button" class="dg-reset-cols hidden text-[11px] font-semibold text-[#005596] hover:underline cursor-pointer">↺ Restaurar columnas</button>
     </div>
-    <span class="text-[11px] text-slate-400">{{len .MaquinasEstado}} máquinas en vista</span>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Search inline -->
+      <div class="relative">
+        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input id="filtro-q" type="search" name="q" form="filtros-form" value="{{.FiltroQuery}}" placeholder="Search..."
+               class="h-8 w-44 sm:w-52 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#005596] focus:outline-none" />
+      </div>
+
+      <!-- Filter Popover -->
+      <div class="relative dg-pop-wrap">
+        <button type="button" onclick="toggleDGPopover('dg-filter-dash')" class="dg-btn">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Filter</span>
+          {{if or (ne .FiltroProceso "") (ne .FiltroEstado "")}}
+          <span class="h-1.5 w-1.5 rounded-full bg-[#005596]"></span>
+          {{end}}
+        </button>
+        <div id="dg-filter-dash" class="dg-popover hidden absolute right-0 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl z-40 space-y-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Proceso</label>
+            <select name="proceso" form="filtros-form" class="w-full h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs">
+              <option value="">Todos (50/50)</option>
+              <option value="Confection" {{if eq .FiltroProceso "Confection"}}selected{{end}}>Confection</option>
+              <option value="Vulcanized" {{if eq .FiltroProceso "Vulcanized"}}selected{{end}}>Vulcanized</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Estado / Semáforo</label>
+            <select name="estado" form="filtros-form" class="w-full h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs">
+              <option value="">Todos</option>
+              <option value="verde" {{if eq .FiltroEstado "verde"}}selected{{end}}>Óptimo (≥85%)</option>
+              <option value="amarillo" {{if eq .FiltroEstado "amarillo"}}selected{{end}}>Alerta (70–84%)</option>
+              <option value="rojo" {{if eq .FiltroEstado "rojo"}}selected{{end}}>Crítico (&lt;70%)</option>
+              <option value="sin_datos" {{if eq .FiltroEstado "sin_datos"}}selected{{end}}>Sin datos</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sort Popover -->
+      <div class="relative dg-pop-wrap">
+        <button type="button" onclick="toggleDGPopover('dg-sort-dash')" class="dg-btn">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+          </svg>
+          <span>Sort</span>
+        </button>
+        <div id="dg-sort-dash" class="dg-popover hidden absolute right-0 mt-1.5 w-48 rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl z-40 text-xs">
+          <button type="button" onclick="sortDGFromToolbar('[data-dg=estado-maquinas]', 5, 'desc')" class="w-full text-left px-3 py-1.5 hover:bg-slate-50 cursor-pointer">Mayor Eficiencia</button>
+          <button type="button" onclick="sortDGFromToolbar('[data-dg=estado-maquinas]', 5, 'asc')" class="w-full text-left px-3 py-1.5 hover:bg-slate-50 cursor-pointer">Menor Eficiencia</button>
+          <button type="button" onclick="sortDGFromToolbar('[data-dg=estado-maquinas]', 6, 'desc')" class="w-full text-left px-3 py-1.5 hover:bg-slate-50 cursor-pointer">Mayor OEE</button>
+          <button type="button" onclick="sortDGFromToolbar('[data-dg=estado-maquinas]', 7, 'desc')" class="w-full text-left px-3 py-1.5 hover:bg-slate-50 cursor-pointer">Mayor Scrap</button>
+          <button type="button" onclick="sortDGFromToolbar('[data-dg=estado-maquinas]', 1, 'asc')" class="w-full text-left px-3 py-1.5 hover:bg-slate-50 cursor-pointer">Máquina (A–Z)</button>
+        </div>
+      </div>
+
+      <!-- Export CSV -->
+      <button type="button" class="dg-btn dg-export" title="Exportar CSV">
+        <svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+      </button>
+    </div>
   </div>
 
   {{if eq (len .MaquinasEstado) 0}}
   <div class="p-12 text-center">
     {{if gt .TotalSinFiltro 0}}
     <p class="text-sm font-semibold text-slate-700">Ninguna máquina coincide con los filtros aplicados ({{.TotalSinFiltro}} líneas en el turno).</p>
-    <p class="text-xs text-slate-500 mt-1">Ajusta o limpia los filtros para ver los equipos.</p>
     {{else}}
     <p class="text-sm font-semibold text-slate-700">No hay máquinas asignadas para {{.Fecha}} en {{.Turno}} turno.</p>
-    <p class="text-xs text-slate-500 mt-1">Pasa lista en <strong>Pase de Lista</strong> para asignar operadores y equipos al turno.</p>
     {{end}}
   </div>
   {{else}}
   <div class="overflow-x-auto">
-    <table class="min-w-full divide-y divide-slate-200/80 text-xs">
-      <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-500">
-        <tr>
-          <th class="px-4 py-3 text-left">Máquina / Proceso</th>
-          <th class="px-4 py-3 text-left">N° Parte · Meta</th>
-          <th class="px-4 py-3 text-left">Operador Asignado</th>
-          <th class="px-4 py-3 text-left min-w-[180px]">Eficiencia</th>
-          <th class="px-4 py-3 text-left min-w-[160px]">OEE</th>
-          <th class="px-4 py-3 text-left min-w-[140px]">Scrap</th>
-          <th class="px-4 py-3 text-right">Producción</th>
-          <th class="px-4 py-3 text-center">Estado</th>
+    <table class="min-w-full border-collapse text-xs">
+      <thead>
+        <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+          <th class="dg-th dg-pin w-10 px-3 py-2.5 text-center">
+            <input type="checkbox" class="dg-select-all rounded border-slate-300 accent-[#005596]" />
+          </th>
+          <th data-col="Máquina" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[140px]">Máquina</th>
+          <th data-col="Proceso" class="dg-th px-3 py-2.5 text-left min-w-[115px]">Proceso</th>
+          <th data-col="N° Parte" class="dg-th px-3 py-2.5 text-left min-w-[130px]">N° Parte</th>
+          <th data-col="Operador" class="dg-th px-3 py-2.5 text-left min-w-[180px]">Operador</th>
+          <th data-col="Eficiencia" class="dg-th px-3 py-2.5 text-left min-w-[165px]">Eficiencia</th>
+          <th data-col="OEE" class="dg-th px-3 py-2.5 text-left min-w-[145px]">OEE</th>
+          <th data-col="Scrap" class="dg-th px-3 py-2.5 text-left min-w-[130px]">Scrap</th>
+          <th data-col="Producción" class="dg-th px-3 py-2.5 text-right min-w-[105px]">Producción</th>
+          <th data-col="Estado" class="dg-th px-3 py-2.5 text-center min-w-[110px]">Estado</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200/70">
         {{range .MaquinasEstado}}
-        <tr class="hover:bg-slate-50/70 transition-colors">
-          <td class="px-4 py-3 align-middle">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-slate-900">{{.MaquinaNombre}}</span>
-              <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">
-                {{.Proceso}}
-              </span>
-            </div>
+        <tr data-row class="hover:bg-slate-50/70 transition-colors">
+          <td class="px-3 py-2.5 text-center"><input type="checkbox" class="dg-row-cb rounded border-slate-300 accent-[#005596]" /></td>
+          <td class="px-3 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{.MaquinaNombre}}</td>
+          <td class="px-3 py-2.5" data-group-val="{{.Proceso}}">
+            <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.Proceso}}</span>
           </td>
-
-          <td class="px-4 py-3 align-middle">
-            <div class="font-mono font-semibold text-slate-800">{{.ParteCodigo}}</div>
-            <div class="text-[11px] text-slate-500 tabular-nums">{{printf "%.1f" .PzHoraMeta}} pz/h meta</div>
+          <td class="px-3 py-2.5 font-mono text-slate-700 whitespace-nowrap">
+            <div>{{.ParteCodigo}}</div>
+            <div class="text-[10px] text-slate-400 tabular-nums">{{printf "%.1f" .PzHoraMeta}} pz/h</div>
           </td>
-
-          <td class="px-4 py-3 align-middle">
-            <div class="font-medium text-slate-800 truncate max-w-[190px]" title="{{.OperadorNombre}}">{{.OperadorNombre}}</div>
-            <div class="text-[10px] text-slate-400 font-mono">{{.OperadorNumero}}{{if .ProdGroup}} · {{.ProdGroup}}{{end}}</div>
+          <td class="px-3 py-2.5">
+            <div class="font-medium text-slate-800 truncate max-w-[175px]" title="{{.OperadorNombre}}">{{.OperadorNombre}}</div>
+            <div class="text-[10px] text-slate-400 font-mono">{{.OperadorNumero}}</div>
           </td>
-
-          <!-- Barra horizontal Eficiencia -->
-          <td class="px-4 py-3 align-middle">
+          <td class="px-3 py-2.5" data-sort-val="{{printf "%.2f" .EficienciaPct}}">
             <div class="flex items-center justify-between text-[11px] mb-1 tabular-nums">
               <span class="font-bold text-slate-900">{{printf "%.1f%%" .EficienciaPct}}</span>
-              {{if gt .MinutosParo 0}}<span class="text-[10px] text-amber-700">{{.MinutosParo}}m paro</span>{{end}}
+              {{if gt .MinutosParo 0}}<span class="text-[10px] text-amber-700">{{.MinutosParo}}m</span>{{end}}
             </div>
-            <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full transition-all duration-300 {{if eq .Semaforo "verde"}}bg-[#005596]{{else if eq .Semaforo "amarillo"}}bg-amber-400{{else if eq .Semaforo "rojo"}}bg-[#E31E24]{{else}}bg-slate-300{{end}}"
+            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full {{if eq .Semaforo "verde"}}bg-[#005596]{{else if eq .Semaforo "amarillo"}}bg-amber-400{{else if eq .Semaforo "rojo"}}bg-[#E31E24]{{else}}bg-slate-300{{end}}"
                    style="width: {{.EficienciaBarPct}}%"></div>
             </div>
           </td>
-
-          <!-- Barra horizontal OEE -->
-          <td class="px-4 py-3 align-middle">
-            <div class="flex items-center justify-between text-[11px] mb-1 tabular-nums">
-              <span class="font-semibold text-slate-800">{{printf "%.1f%%" .OEEPct}}</span>
-            </div>
-            <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full bg-slate-800 transition-all duration-300" style="width: {{.OEEBarPct}}%"></div>
+          <td class="px-3 py-2.5" data-sort-val="{{printf "%.2f" .OEEPct}}">
+            <div class="text-[11px] font-semibold text-slate-800 mb-1 tabular-nums">{{printf "%.1f%%" .OEEPct}}</div>
+            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-slate-800" style="width: {{.OEEBarPct}}%"></div>
             </div>
           </td>
-
-          <!-- Barra horizontal Scrap -->
-          <td class="px-4 py-3 align-middle">
-            <div class="flex items-center justify-between text-[11px] mb-1 tabular-nums">
-              <span class="font-semibold {{if gt .TotalScrap 0}}text-[#E31E24]{{else}}text-slate-600{{end}}">{{.TotalScrap}} pz ({{printf "%.1f%%" .ScrapPct}})</span>
-            </div>
-            <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full bg-[#E31E24] transition-all duration-300" style="width: {{.ScrapBarPct}}%"></div>
+          <td class="px-3 py-2.5" data-sort-val="{{.TotalScrap}}">
+            <div class="text-[11px] font-semibold mb-1 tabular-nums {{if gt .TotalScrap 0}}text-[#E31E24]{{else}}text-slate-600{{end}}">{{.TotalScrap}} pz ({{printf "%.1f%%" .ScrapPct}})</div>
+            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-[#E31E24]" style="width: {{.ScrapBarPct}}%"></div>
             </div>
           </td>
-
-          <!-- Producción -->
-          <td class="px-4 py-3 text-right align-middle tabular-nums">
+          <td class="px-3 py-2.5 text-right tabular-nums" data-sort-val="{{.TotalPzOK}}">
             <div class="font-bold text-slate-900">{{.TotalPzOK}} pz</div>
-            <div class="text-[11px] text-slate-500">{{printf "%.2f" .TotalBrands}} br</div>
+            <div class="text-[10px] text-slate-500">{{printf "%.2f" .TotalBrands}} br</div>
           </td>
-
-          <!-- Estado Semáforo -->
-          <td class="px-4 py-3 text-center align-middle">
-            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold
+          <td class="px-3 py-2.5 text-center" data-group-val="{{if eq .Semaforo "verde"}}Óptimo{{else if eq .Semaforo "amarillo"}}Alerta{{else if eq .Semaforo "rojo"}}Crítico{{else}}Sin datos{{end}}">
+            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold
                         {{if eq .Semaforo "verde"}}bg-emerald-100 text-emerald-800
                         {{else if eq .Semaforo "amarillo"}}bg-amber-100 text-amber-800
                         {{else if eq .Semaforo "rojo"}}bg-rose-100 text-[#E31E24]
                         {{else}}bg-slate-100 text-slate-500{{end}}">
-              <span class="h-1.5 w-1.5 rounded-full {{if eq .Semaforo "verde"}}bg-emerald-600{{else if eq .Semaforo "amarillo"}}bg-amber-500{{else if eq .Semaforo "rojo"}}bg-[#E31E24]{{else}}bg-slate-400{{end}}"></span>
               {{if eq .Semaforo "verde"}}Óptimo{{else if eq .Semaforo "amarillo"}}Alerta{{else if eq .Semaforo "rojo"}}Crítico{{else}}Sin datos{{end}}
             </span>
           </td>
@@ -244,6 +289,23 @@
         {{end}}
       </tbody>
     </table>
+  </div>
+  <!-- Footer Paginación -->
+  <div class="px-4 py-2.5 border-t border-slate-200/80 flex items-center justify-end gap-4 text-xs text-slate-500 bg-white">
+    <div class="flex items-center gap-2">
+      <span>Mostrar por página</span>
+      <select class="dg-page-size h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700">
+        <option value="15">15</option>
+        <option value="25" selected>25</option>
+        <option value="50">50</option>
+        <option value="all">Todos</option>
+      </select>
+    </div>
+    <span class="dg-range tabular-nums font-medium text-slate-700"></span>
+    <div class="flex items-center gap-1">
+      <button type="button" class="dg-btn dg-prev !h-7 !px-2">◂</button>
+      <button type="button" class="dg-btn dg-next !h-7 !px-2">▸</button>
+    </div>
   </div>
   {{end}}
 </section>
