@@ -22,11 +22,21 @@ type DashboardHandler struct {
 	tmpl *template.Template
 }
 
+type paseListaRowFormData struct {
+	Item       models.PaseListaItem
+	Maquinas   []models.Maquina
+	TiposFalta []string
+	Guardado   bool
+}
+
 // NewDashboardHandler parsea las plantillas embebidas y construye el handler.
 func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*DashboardHandler, error) {
 	funcs := template.FuncMap{
 		"mul100":  func(v float64) float64 { return v * 100.0 },
 		"slice40": func() []int { return []int{40, 60, 80, 100} },
+		"paseRowData": func(item models.PaseListaItem, maqs []models.Maquina, tipos []string) paseListaRowFormData {
+			return paseListaRowFormData{Item: item, Maquinas: maqs, TiposFalta: tipos}
+		},
 		"inSlice": func(items []string, target string) bool {
 			for _, it := range items {
 				if it == target {
@@ -167,6 +177,27 @@ func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request
 	); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+	if strings.HasPrefix(r.Header.Get("HX-Target"), "pase-form-") {
+		data, err := h.buildDashboardData(r.Context(), f, "")
+		if err != nil {
+			http.Error(w, "Error reconstruyendo fila: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, it := range data.PaseLista {
+			if it.Operador.ID == opID {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				if err := h.tmpl.ExecuteTemplate(w, "pase_lista_row_form.html", paseListaRowFormData{
+					Item:       it,
+					Maquinas:   data.Maquinas,
+					TiposFalta: data.TiposFalta,
+					Guardado:   true,
+				}); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+				}
+				return
+			}
+		}
 	}
 	h.renderTarget(w, r, f, "Pase de lista actualizado.")
 }

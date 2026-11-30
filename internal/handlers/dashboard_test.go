@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -168,6 +169,16 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("QuickPaseLista falló: code=%d body=%s", recPase.Code, recPase.Body.String())
 	}
 
+	// Verificar respuesta por fila única (HX-Target: pase-form-1) para no perder scroll/paginación
+	reqPaseRow := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(paseForm.Encode()))
+	reqPaseRow.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqPaseRow.Header.Set("HX-Target", "pase-form-1")
+	recPaseRow := httptest.NewRecorder()
+	dash.QuickPaseLista(recPaseRow, reqPaseRow)
+	if recPaseRow.Code != http.StatusOK || !strings.Contains(recPaseRow.Body.String(), `id="pase-form-1"`) || !strings.Contains(recPaseRow.Body.String(), "Guardado") || strings.Contains(recPaseRow.Body.String(), "<table") {
+		t.Fatalf("QuickPaseLista por fila falló: code=%d body=%s", recPaseRow.Code, recPaseRow.Body.String())
+	}
+
 	// Marcar presente sin máquina => 400
 	badPase := url.Values{"fecha": {"2026-10-16"}, "turno": {"1er"}, "operador_id": {"1"}, "asistencia": {"presente"}}
 	reqBadPase := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(badPase.Encode()))
@@ -179,15 +190,16 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	}
 
 	// Asociar numero_parte_id=1 para probar cálculo de producción en TestCatalogosCRUDAndAprendizExpertise
-	if _, err := repo.CreateAsignacion(t.Context(), models.AsignacionTurno{
+	asigID, err := repo.CreateAsignacion(t.Context(), models.AsignacionTurno{
 		Fecha: "2026-10-16", Turno: "1er", Supervisor: "Jacobo", Asistencia: "presente",
 		OperadorID: 1, MaquinaID: 1, NumeroParteID: 1,
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	prodForm := url.Values{
-		"asignacion_id":  {"1"},
+		"asignacion_id":  {strconv.FormatInt(asigID, 10)},
 		"bloque_horario": {"06:00-07:00"},
 		"pz_ok":          {"18"},
 		"pz_scrap":       {"0"},
