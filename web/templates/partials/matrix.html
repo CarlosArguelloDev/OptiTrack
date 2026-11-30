@@ -95,32 +95,48 @@
   </div>
 </section>
 
-<!-- Gráfica de barras por bloque horario -->
+<!-- Gráfica de barras por bloque horario (Confection vs Vulcanized) -->
 <section class="card-surface p-5 mb-5 enter-fade">
-  <div class="flex items-center justify-between mb-3">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
     <div>
       <h2 class="text-sm font-bold text-slate-900">Producción por Bloque Horario ({{.Fecha}} · Turno {{.Turno}})</h2>
       <p class="text-[11px] text-slate-500">Total acumulado: <strong class="text-slate-800">{{.KPIsGlobales.TotalPzOK}} pz OK</strong> · {{printf "%.2f" .KPIsGlobales.TotalBrands}} br · OEE Global {{printf "%.1f%%" (mul100 .KPIsGlobales.OEEMedio)}}</p>
     </div>
-    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3FA] px-2.5 py-1 text-[11px] font-semibold text-[#005596]">
-      <span class="h-2 w-2 rounded-full bg-[#005596]"></span> Bloque pico
-    </span>
-  </div>
-  <div class="h-32 flex items-end gap-2 pt-3 border-b border-slate-100 pb-2 overflow-x-auto">
-    {{range .GraficaBloques}}
-    <div class="flex-1 min-w-[34px] flex flex-col items-center justify-end h-full group">
-      <span class="text-[10px] font-semibold tabular-nums mb-1 {{if .EsPico}}text-[#005596]{{else}}text-slate-400 group-hover:text-slate-700{{end}}">
-        {{if gt .PzOK 0}}{{.PzOK}}{{end}}
+    <div class="flex items-center gap-2">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3FA] px-2.5 py-1 text-[11px] font-semibold text-[#005596]">
+        <span class="h-2 w-2 rounded-full bg-[#005596]"></span> Confection
       </span>
-      <div class="w-full max-w-[38px] rounded-t-lg transition-all duration-300 {{if .EsPico}}bg-[#005596] shadow-sm{{else if gt .PzOK 0}}bg-slate-200 group-hover:bg-[#005596]/50{{else}}bg-slate-100{{end}}"
-           style="height: {{if gt .AlturaPct 0}}{{.AlturaPct}}%{{else}}4px{{end}};"
-           title="{{.Bloque}}: {{.PzOK}} pz OK / {{.PzScrap}} scrap"></div>
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700">
+        <span class="h-2 w-2 rounded-full bg-orange-500"></span> Vulcanized
+      </span>
+    </div>
+  </div>
+  <div class="h-36 flex items-end gap-3 pt-4 border-b border-slate-100 pb-2 overflow-x-auto">
+    {{range .GraficaBloques}}
+    <div class="flex-1 min-w-[54px] flex items-end justify-center gap-1.5 h-full group"
+         title="{{.Bloque}} — Confection: {{.ConfPzOK}} pz · Vulcanized: {{.VulkPzOK}} pz">
+      <!-- Barra Confection -->
+      <div class="flex flex-col items-center justify-end h-full w-5">
+        <span class="text-[9px] font-semibold tabular-nums mb-1 text-[#005596]">
+          {{if gt .ConfPzOK 0}}{{.ConfPzOK}}{{end}}
+        </span>
+        <div class="w-full rounded-t-md transition-all duration-300 {{if gt .ConfPzOK 0}}bg-[#005596] group-hover:bg-[#00447A]{{else}}bg-slate-100{{end}}"
+             style="height: {{if gt .ConfAlturaPct 0}}{{.ConfAlturaPct}}%{{else}}4px{{end}};"></div>
+      </div>
+      <!-- Barra Vulcanized -->
+      <div class="flex flex-col items-center justify-end h-full w-5">
+        <span class="text-[9px] font-semibold tabular-nums mb-1 text-orange-600">
+          {{if gt .VulkPzOK 0}}{{.VulkPzOK}}{{end}}
+        </span>
+        <div class="w-full rounded-t-md transition-all duration-300 {{if gt .VulkPzOK 0}}bg-orange-500 group-hover:bg-orange-600{{else}}bg-slate-100{{end}}"
+             style="height: {{if gt .VulkAlturaPct 0}}{{.VulkAlturaPct}}%{{else}}4px{{end}};"></div>
+      </div>
     </div>
     {{end}}
   </div>
-  <div class="flex gap-2 pt-1.5 overflow-x-auto">
+  <div class="flex gap-3 pt-1.5 overflow-x-auto">
     {{range .GraficaBloques}}
-    <div class="flex-1 min-w-[34px] text-center text-[10px] font-mono text-slate-400">{{.LabelCorto}}</div>
+    <div class="flex-1 min-w-[54px] text-center text-[10px] font-mono text-slate-400">{{.LabelCorto}}</div>
     {{end}}
   </div>
 </section>

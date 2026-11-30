@@ -136,12 +136,16 @@ type KPIsGlobales struct {
 
 // BloqueGrafica representa una barra de producción por bloque horario para la gráfica en vivo.
 type BloqueGrafica struct {
-	Bloque     string `json:"bloque"`
-	LabelCorto string `json:"label_corto"`
-	PzOK       int    `json:"pz_ok"`
-	PzScrap    int    `json:"pz_scrap"`
-	AlturaPct  int    `json:"altura_pct"`
-	EsPico     bool   `json:"es_pico"`
+	Bloque        string `json:"bloque"`
+	LabelCorto    string `json:"label_corto"`
+	PzOK          int    `json:"pz_ok"`
+	ConfPzOK      int    `json:"conf_pz_ok"`
+	VulkPzOK      int    `json:"vulk_pz_ok"`
+	PzScrap       int    `json:"pz_scrap"`
+	AlturaPct     int    `json:"altura_pct"`
+	ConfAlturaPct int    `json:"conf_altura_pct"`
+	VulkAlturaPct int    `json:"vulk_altura_pct"`
+	EsPico        bool   `json:"es_pico"`
 }
 
 // MaquinaRendimiento resume el desempeño de las máquinas principales para barras horizontales.

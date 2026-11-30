@@ -459,6 +459,8 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 	var filasConDatos int
 
 	bloquePzOK := make([]int, len(bloques))
+	bloqueConfOK := make([]int, len(bloques))
+	bloqueVulkOK := make([]int, len(bloques))
 	bloqueScrap := make([]int, len(bloques))
 
 	qLower := strings.ToLower(f.Query)
@@ -541,6 +543,11 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 
 		for idx, c := range fila.Celdas {
 			bloquePzOK[idx] += c.PzOK
+			if asig.MaquinaProceso == "Vulcanized" {
+				bloqueVulkOK[idx] += c.PzOK
+			} else {
+				bloqueConfOK[idx] += c.PzOK
+			}
 			bloqueScrap[idx] += c.PzScrap
 		}
 		if fila.SemaforoTurno != "sin_datos" {
@@ -658,11 +665,18 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 	}
 	globales.GaugeDashOffset = 251.33 * (1.0 - prodClamped)
 
-	// Gráfica de barras por bloque horario
+	// Gráfica de barras agrupadas por bloque horario (Confection vs Vulcanized)
 	maxBloque := 0
-	for _, v := range bloquePzOK {
+	maxBar := 0
+	for i, v := range bloquePzOK {
 		if v > maxBloque {
 			maxBloque = v
+		}
+		if bloqueConfOK[i] > maxBar {
+			maxBar = bloqueConfOK[i]
+		}
+		if bloqueVulkOK[i] > maxBar {
+			maxBar = bloqueVulkOK[i]
 		}
 	}
 	grafica := make([]models.BloqueGrafica, len(bloques))
@@ -678,13 +692,30 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 				alt = 8
 			}
 		}
+		confAlt, vulkAlt := 0, 0
+		if maxBar > 0 && bloqueConfOK[i] > 0 {
+			confAlt = (bloqueConfOK[i] * 100) / maxBar
+			if confAlt < 8 {
+				confAlt = 8
+			}
+		}
+		if maxBar > 0 && bloqueVulkOK[i] > 0 {
+			vulkAlt = (bloqueVulkOK[i] * 100) / maxBar
+			if vulkAlt < 8 {
+				vulkAlt = 8
+			}
+		}
 		grafica[i] = models.BloqueGrafica{
-			Bloque:     b,
-			LabelCorto: label,
-			PzOK:       bloquePzOK[i],
-			PzScrap:    bloqueScrap[i],
-			AlturaPct:  alt,
-			EsPico:     maxBloque > 0 && bloquePzOK[i] == maxBloque,
+			Bloque:        b,
+			LabelCorto:    label,
+			PzOK:          bloquePzOK[i],
+			ConfPzOK:      bloqueConfOK[i],
+			VulkPzOK:      bloqueVulkOK[i],
+			PzScrap:       bloqueScrap[i],
+			AlturaPct:     alt,
+			ConfAlturaPct: confAlt,
+			VulkAlturaPct: vulkAlt,
+			EsPico:        maxBloque > 0 && bloquePzOK[i] == maxBloque,
 		}
 	}
 
