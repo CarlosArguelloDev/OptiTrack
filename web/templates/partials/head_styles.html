@@ -4,6 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+<script defer src="/static/datagrid.js"></script>
 <style>
   :root {
     --opti-blue: #005596;
@@ -36,6 +37,59 @@
   }
   .btn-press:active {
     transform: scale(0.98);
+  }
+  /* Enterprise DataGrid */
+  .dg-card {
+    background: #FFFFFF;
+    border: 1px solid #E6EBF2;
+    border-radius: 1rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+  }
+  .dg-btn {
+    height: 2rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #334155;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  .dg-btn:hover { background: #F8FAFC; border-color: #CBD5E1; }
+  .dg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .dg-th {
+    background: #F8FAFC;
+    border-right: 1px solid #F1F5F9;
+    user-select: none;
+  }
+  .dg-pin {
+    position: sticky;
+    z-index: 10;
+    background: inherit;
+  }
+  thead th.dg-pin {
+    z-index: 20;
+    background: #F8FAFC;
+  }
+  tbody tr:not(.dg-row-selected) td.dg-pin {
+    background: #FFFFFF;
+  }
+  tbody tr:hover:not(.dg-row-selected) td.dg-pin {
+    background: #F8FAFC;
+  }
+  .dg-pin-last {
+    box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.12);
+    border-right: 1px solid #E2E8F0 !important;
+  }
+  .dg-row-selected,
+  tbody tr.dg-row-selected td.dg-pin {
+    background-color: #EFF6FF !important;
   }
   @keyframes fadeUp {
     from { opacity: 0; transform: translateY(6px); }
