@@ -30,6 +30,7 @@
       </tr>
       {{end}}
       {{range .Operadores}}
+      {{$op := .}}
       <tr data-row class="hover:bg-slate-50/70 transition-colors">
         <td class="px-3 py-2.5 text-center"><input type="checkbox" class="dg-row-cb rounded border-slate-300 accent-[#005596]" /></td>
         <td class="px-3 py-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap">{{.NumeroEmpleado}}</td>
@@ -51,10 +52,22 @@
         </td>
         <td class="px-3 py-2.5" data-sort-val="{{.PorcentajeExpertise}}" data-group-val="{{.PorcentajeExpertise}}%">
           <div class="flex items-center gap-2">
-            <div class="w-16 h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full {{if lt .PorcentajeExpertise 100}}bg-amber-400{{else}}bg-[#005596]{{end}}" style="width: {{.PorcentajeExpertise}}%"></div>
+            <div class="w-12 h-2 rounded-full bg-slate-100 overflow-hidden shrink-0">
+              <div class="h-full rounded-full transition-all duration-300 {{if lt .PorcentajeExpertise 100}}bg-amber-400{{else}}bg-[#005596]{{end}}" style="width: {{.PorcentajeExpertise}}%"></div>
             </div>
-            <span class="font-bold tabular-nums {{if lt .PorcentajeExpertise 100}}text-amber-700{{else}}text-slate-800{{end}}">{{.PorcentajeExpertise}}%</span>
+            <div class="inline-flex rounded-full bg-slate-100 p-0.5 text-[10px] font-bold tabular-nums">
+              {{range $lvl := (slice40)}}
+              <button type="button"
+                      hx-post="/catalogos/operadores/{{$op.ID}}/expertise"
+                      hx-vals='{"porcentaje_expertise":"{{$lvl}}"}'
+                      hx-include="#filtros-op"
+                      hx-target="#tabla-operadores"
+                      hx-swap="innerHTML"
+                      class="btn-press rounded-full px-2 py-0.5 transition-colors cursor-pointer {{if eq $op.PorcentajeExpertise $lvl}}{{if lt $lvl 100}}bg-amber-500 text-white{{else}}bg-[#005596] text-white{{end}}{{else}}text-slate-500 hover:text-slate-900{{end}}">
+                {{$lvl}}%
+              </button>
+              {{end}}
+            </div>
           </div>
         </td>
         <td class="px-3 py-2.5 text-right space-x-2.5 whitespace-nowrap">

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"sort"
@@ -117,6 +118,36 @@ func (h *CatalogosHandler) DeleteOperador(w http.ResponseWriter, r *http.Request
 		return
 	}
 	h.renderOperadores(w, r, q, nivel, "", "", "", "", "", "Operador eliminado.")
+}
+
+// UpdateOperadorExpertise actualiza el nivel (40/60/80/100%) directo desde la tabla de operadores.
+func (h *CatalogosHandler) UpdateOperadorExpertise(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "ID de operador inválido", http.StatusBadRequest)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+	q := strings.TrimSpace(r.FormValue("q"))
+	nivel := strings.TrimSpace(r.FormValue("nivel"))
+	pg := strings.TrimSpace(r.FormValue("prod_group"))
+	sh := strings.TrimSpace(r.FormValue("shift"))
+	cc := strings.TrimSpace(r.FormValue("cost_center"))
+	sen := strings.TrimSpace(r.FormValue("seniority"))
+
+	exp, err := strconv.Atoi(strings.TrimSpace(r.FormValue("porcentaje_expertise")))
+	if err != nil || (exp != 40 && exp != 60 && exp != 80 && exp != 100) {
+		h.renderOperadores(w, r, q, nivel, pg, sh, cc, sen, "El expertise debe ser 40, 60, 80 o 100.", "")
+		return
+	}
+	if err := h.repo.UpdateOperadorExpertise(r.Context(), id, exp); err != nil {
+		h.renderOperadores(w, r, q, nivel, pg, sh, cc, sen, formatRepoError(err), "")
+		return
+	}
+	h.renderOperadores(w, r, q, nivel, pg, sh, cc, sen, "", fmt.Sprintf("Expertise actualizado a %d%%.", exp))
 }
 
 func (h *CatalogosHandler) renderOperadores(w http.ResponseWriter, r *http.Request, q, nivel, pg, sh, cc, sen, errMsg, okMsg string) {

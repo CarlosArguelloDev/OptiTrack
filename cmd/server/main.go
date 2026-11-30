@@ -52,6 +52,7 @@ func main() {
 	mux.HandleFunc("GET /catalogos/operadores", cats.ListOperadores)
 	mux.HandleFunc("POST /catalogos/operadores", cats.CreateOperador)
 	mux.HandleFunc("POST /catalogos/operadores/{id}", cats.UpdateOperador)
+	mux.HandleFunc("POST /catalogos/operadores/{id}/expertise", cats.UpdateOperadorExpertise)
 	mux.HandleFunc("DELETE /catalogos/operadores/{id}", cats.DeleteOperador)
 
 	mux.HandleFunc("GET /catalogos/maquinas", cats.ListMaquinas)

@@ -220,7 +220,20 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("SetAsistencia con tipo_falta falló: code=%d", recAsist.Code)
 	}
 
-	// 3c. Verificar separación de vistas: /pase-lista no muestra Seniority ni Expertise
+	// 3c. Cambio inline de expertise desde la tabla de operadores (40/60/80/100)
+	catExpForm := url.Values{"porcentaje_expertise": {"40"}}
+	reqCatExp := httptest.NewRequest(http.MethodPost, "/catalogos/operadores/1/expertise", strings.NewReader(catExpForm.Encode()))
+	reqCatExp.SetPathValue("id", "1")
+	reqCatExp.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqCatExp.Header.Set("HX-Request", "true")
+	reqCatExp.Header.Set("HX-Target", "tabla-operadores")
+	recCatExp := httptest.NewRecorder()
+	cats.UpdateOperadorExpertise(recCatExp, reqCatExp)
+	if recCatExp.Code != http.StatusOK || !strings.Contains(recCatExp.Body.String(), "Expertise actualizado a 40%") {
+		t.Fatalf("UpdateOperadorExpertise en tabla falló: code=%d body=%s", recCatExp.Code, recCatExp.Body.String())
+	}
+
+	// 3d. Verificar separación de vistas: /pase-lista no muestra Seniority ni Expertise
 	reqPaseView := httptest.NewRequest(http.MethodGet, "/pase-lista?fecha=2026-10-16&turno=1er&prod_group=OPM_PROD_CK_A&prod_group=OTRO", nil)
 	recPaseView := httptest.NewRecorder()
 	dash.ServePaseLista(recPaseView, reqPaseView)
