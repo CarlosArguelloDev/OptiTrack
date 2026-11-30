@@ -96,6 +96,28 @@ func Migrate(conn *sql.DB) error {
 	}
 	// Convertir 'permiso' previo a falta con tipo_falta='Permiso' si existiera
 	_, _ = conn.Exec(`UPDATE asignaciones_turno SET asistencia = 'falta', tipo_falta = 'Permiso con goce' WHERE asistencia = 'permiso';`)
+
+	npCols := []struct {
+		name string
+		ddl  string
+	}{
+		{"material", "TEXT NOT NULL DEFAULT ''"},
+		{"descripcion", "TEXT NOT NULL DEFAULT ''"},
+		{"work_ctr", "TEXT NOT NULL DEFAULT ''"},
+		{"min_por_pz", "REAL NOT NULL DEFAULT 0"},
+		{"kg_por_pz", "REAL NOT NULL DEFAULT 0"},
+	}
+	for _, c := range npCols {
+		ok, err := columnExists(conn, "numeros_parte", c.name)
+		if err != nil {
+			return fmt.Errorf("verificando columna %s en numeros_parte: %w", c.name, err)
+		}
+		if !ok {
+			if _, err := conn.Exec(fmt.Sprintf("ALTER TABLE numeros_parte ADD COLUMN %s %s;", c.name, c.ddl)); err != nil {
+				return fmt.Errorf("agregando columna %s: %w", c.name, err)
+			}
+		}
+	}
 	return nil
 }
 

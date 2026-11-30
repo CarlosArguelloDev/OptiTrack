@@ -26,12 +26,17 @@ CREATE TABLE IF NOT EXISTS maquinas (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Catálogo de números de parte y estándares (proveniente de hoja 'RATE CV' cols B..G)
+-- Catálogo de números de parte y estándares (SAP BD Confirmaciones / RATE CV)
 CREATE TABLE IF NOT EXISTS numeros_parte (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     codigo TEXT NOT NULL UNIQUE,
+    material TEXT NOT NULL DEFAULT '',
+    descripcion TEXT NOT NULL DEFAULT '',
+    work_ctr TEXT NOT NULL DEFAULT '',
     proceso TEXT NOT NULL CHECK (proceso IN ('Confection', 'Vulcanized')),
     pz_hora_estandar REAL NOT NULL CHECK (pz_hora_estandar > 0),
+    min_por_pz REAL NOT NULL DEFAULT 0 CHECK (min_por_pz >= 0),
+    kg_por_pz REAL NOT NULL DEFAULT 0 CHECK (kg_por_pz >= 0),
     cavidades INTEGER NOT NULL CHECK (cavidades > 0),
     brands_hora REAL NOT NULL DEFAULT 0 CHECK (brands_hora >= 0),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))

@@ -95,14 +95,22 @@ ON CONFLICT(nombre) DO UPDATE SET
 // UpsertNumeroParte inserta o actualiza un número de parte por código.
 func (r *Repository) UpsertNumeroParte(ctx context.Context, exec SQLExecutor, np models.NumeroParte) error {
 	const q = `
-INSERT INTO numeros_parte (codigo, proceso, pz_hora_estandar, cavidades, brands_hora)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO numeros_parte (codigo, material, descripcion, work_ctr, proceso, pz_hora_estandar, min_por_pz, kg_por_pz, cavidades, brands_hora)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(codigo) DO UPDATE SET
+	material = excluded.material,
+	descripcion = excluded.descripcion,
+	work_ctr = excluded.work_ctr,
 	proceso = excluded.proceso,
 	pz_hora_estandar = excluded.pz_hora_estandar,
+	min_por_pz = excluded.min_por_pz,
+	kg_por_pz = excluded.kg_por_pz,
 	cavidades = excluded.cavidades,
 	brands_hora = excluded.brands_hora;`
-	_, err := exec.ExecContext(ctx, q, np.Codigo, np.Proceso, np.PzHoraEstandar, np.Cavidades, np.BrandsHora)
+	_, err := exec.ExecContext(ctx, q,
+		np.Codigo, np.Material, np.Descripcion, np.WorkCtr, np.Proceso,
+		np.PzHoraEstandar, np.MinPorPz, np.KgPorPz, np.Cavidades, np.BrandsHora,
+	)
 	if err != nil {
 		return fmt.Errorf("upsert numero_parte %s: %w", np.Codigo, err)
 	}
@@ -258,14 +266,16 @@ func (r *Repository) ListNumerosParte(ctx context.Context) ([]models.NumeroParte
 	return r.SearchNumerosParte(ctx, "")
 }
 
-// SearchNumerosParte filtra números de parte por código o proceso.
+// SearchNumerosParte filtra números de parte por código, material, descripción, work_ctr o proceso.
 func (r *Repository) SearchNumerosParte(ctx context.Context, q string) ([]models.NumeroParte, error) {
-	const base = `SELECT id, codigo, proceso, pz_hora_estandar, cavidades, brands_hora, created_at FROM numeros_parte`
+	const base = `
+SELECT id, codigo, material, descripcion, work_ctr, proceso, pz_hora_estandar, min_por_pz, kg_por_pz, cavidades, brands_hora, created_at
+FROM numeros_parte`
 	var rows *sql.Rows
 	var err error
 	if s := strings.TrimSpace(q); s != "" {
 		like := "%" + s + "%"
-		rows, err = r.db.QueryContext(ctx, base+` WHERE codigo LIKE ? OR proceso LIKE ? ORDER BY codigo ASC;`, like, like)
+		rows, err = r.db.QueryContext(ctx, base+` WHERE codigo LIKE ? OR material LIKE ? OR descripcion LIKE ? OR work_ctr LIKE ? OR proceso LIKE ? ORDER BY codigo ASC;`, like, like, like, like, like)
 	} else {
 		rows, err = r.db.QueryContext(ctx, base+` ORDER BY codigo ASC;`)
 	}
@@ -277,7 +287,10 @@ func (r *Repository) SearchNumerosParte(ctx context.Context, q string) ([]models
 	var out []models.NumeroParte
 	for rows.Next() {
 		var np models.NumeroParte
-		if err := rows.Scan(&np.ID, &np.Codigo, &np.Proceso, &np.PzHoraEstandar, &np.Cavidades, &np.BrandsHora, &np.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&np.ID, &np.Codigo, &np.Material, &np.Descripcion, &np.WorkCtr, &np.Proceso,
+			&np.PzHoraEstandar, &np.MinPorPz, &np.KgPorPz, &np.Cavidades, &np.BrandsHora, &np.CreatedAt,
+		); err != nil {
 			return nil, fmt.Errorf("escaneando numero_parte: %w", err)
 		}
 		out = append(out, np)
@@ -287,15 +300,15 @@ func (r *Repository) SearchNumerosParte(ctx context.Context, q string) ([]models
 
 // CreateNumeroParte crea un nuevo número de parte.
 func (r *Repository) CreateNumeroParte(ctx context.Context, np models.NumeroParte) error {
-	const q = `INSERT INTO numeros_parte (codigo, proceso, pz_hora_estandar, cavidades, brands_hora) VALUES (?, ?, ?, ?, ?);`
-	_, err := r.db.ExecContext(ctx, q, np.Codigo, np.Proceso, np.PzHoraEstandar, np.Cavidades, np.BrandsHora)
+	const q = `INSERT INTO numeros_parte (codigo, material, descripcion, work_ctr, proceso, pz_hora_estandar, min_por_pz, kg_por_pz, cavidades, brands_hora) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`
+	_, err := r.db.ExecContext(ctx, q, np.Codigo, np.Material, np.Descripcion, np.WorkCtr, np.Proceso, np.PzHoraEstandar, np.MinPorPz, np.KgPorPz, np.Cavidades, np.BrandsHora)
 	return translateSQLiteErr(err, "creando número de parte")
 }
 
 // UpdateNumeroParte actualiza un número de parte existente.
 func (r *Repository) UpdateNumeroParte(ctx context.Context, np models.NumeroParte) error {
-	const q = `UPDATE numeros_parte SET codigo = ?, proceso = ?, pz_hora_estandar = ?, cavidades = ?, brands_hora = ? WHERE id = ?;`
-	_, err := r.db.ExecContext(ctx, q, np.Codigo, np.Proceso, np.PzHoraEstandar, np.Cavidades, np.BrandsHora, np.ID)
+	const q = `UPDATE numeros_parte SET codigo = ?, material = ?, descripcion = ?, work_ctr = ?, proceso = ?, pz_hora_estandar = ?, min_por_pz = ?, kg_por_pz = ?, cavidades = ?, brands_hora = ? WHERE id = ?;`
+	_, err := r.db.ExecContext(ctx, q, np.Codigo, np.Material, np.Descripcion, np.WorkCtr, np.Proceso, np.PzHoraEstandar, np.MinPorPz, np.KgPorPz, np.Cavidades, np.BrandsHora, np.ID)
 	return translateSQLiteErr(err, "actualizando número de parte")
 }
 

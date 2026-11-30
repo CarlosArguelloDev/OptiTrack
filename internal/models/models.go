@@ -26,12 +26,17 @@ type Maquina struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// NumeroParte representa un código de parte y sus estándares de RATE CV.
+// NumeroParte representa un código de parte y sus estándares (SAP / RATE CV).
 type NumeroParte struct {
 	ID             int64   `json:"id"`
 	Codigo         string  `json:"codigo"`
+	Material       string  `json:"material"`
+	Descripcion    string  `json:"descripcion"`
+	WorkCtr        string  `json:"work_ctr"`
 	Proceso        string  `json:"proceso"`
 	PzHoraEstandar float64 `json:"pz_hora_estandar"`
+	MinPorPz       float64 `json:"min_por_pz"`
+	KgPorPz        float64 `json:"kg_por_pz"`
 	Cavidades      int     `json:"cavidades"`
 	BrandsHora     float64 `json:"brands_hora"`
 	CreatedAt      string  `json:"created_at"`
