@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OptiTrack — Paros Técnicos · Optibelt</title>
+  {{template "head_styles.html" .}}
+</head>
+<body class="h-full">
+  <div class="min-h-full flex flex-col">
+    <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-3 shrink-0">
+          <img src="/static/optibelt-logo.png" alt="Optibelt" class="h-9 w-auto object-contain" />
+          <div class="hidden sm:block border-l border-slate-200 pl-3">
+            <span class="text-sm font-bold tracking-tight text-slate-900">Paros Técnicos</span>
+            <p class="text-[11px] text-slate-500 leading-none mt-0.5">Tiempo Muerto por Máquina</p>
+          </div>
+        </a>
+        <div class="hidden md:flex">{{template "nav.html" "paros"}}</div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="/paros/qrs"
+             class="btn-press hidden sm:inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-[#005596] hover:text-[#005596]">
+            Imprimir QRs
+          </a>
+          <a href="/escaner"
+             class="btn-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#005596] px-4 text-xs font-semibold text-white hover:bg-[#00447A] shadow-xs">
+            <span>Escanear QR</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 pb-24 md:pb-6 space-y-4">
+      <form id="filtros-paros"
+            hx-get="/paros"
+            hx-target="#paros-list-container"
+            hx-swap="innerHTML"
+            hx-trigger="change, input from:#paros-q delay:200ms, search from:#paros-q"
+            hx-push-url="true"
+            class="space-y-3">
+        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 enter-fade">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Paros Técnicos</h1>
+            <p class="text-xs text-slate-500">Consulta los paros del turno o elige una máquina para registrar tiempo muerto.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" name="fecha" value="{{.Fecha}}"
+                   class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
+            <select name="turno"
+                    class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+              <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
+              <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
+              <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
+            </select>
+            <select name="maquina_id"
+                    class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+              <option value="">Todas las máquinas</option>
+              {{range .Maquinas}}
+              <option value="{{.ID}}" {{if eq $.FiltroMaquinaID .ID}}selected{{end}}>{{.Nombre}} ({{.Proceso}})</option>
+              {{end}}
+            </select>
+            <input id="paros-q" type="search" name="q" value="{{.FiltroQuery}}" placeholder="Buscar máquina, operador, motivo..."
+                   class="h-9 w-full sm:w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs focus:border-[#005596] focus:outline-none" />
+            <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
+          </div>
+        </section>
+      </form>
+
+      <!-- Acceso rápido: elegir máquina sin escanear -->
+      <section class="card-surface p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 enter-fade">
+        <div class="flex items-center gap-2.5">
+          <div class="h-9 w-9 rounded-xl bg-[#EBF3FA] text-[#005596] flex items-center justify-center font-bold text-sm shrink-0">QR</div>
+          <div>
+            <div class="text-xs font-bold text-slate-900">Registrar paro técnico en máquina</div>
+            <div class="text-[11px] text-slate-500">Escanea el código QR de la máquina o selecciónala manualmente aquí.</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <select id="quick-maq-select" class="h-9 flex-1 sm:w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700">
+            <option value="">Selecciona una máquina…</option>
+            {{range .Maquinas}}
+            <option value="{{.ID}}">{{.Nombre}} — {{.Proceso}}</option>
+            {{end}}
+          </select>
+          <button type="button"
+                  onclick="const id=document.getElementById('quick-maq-select').value; if(!id){alert('Selecciona una máquina');return;} window.location.href='/paros/maquina/'+id;"
+                  class="btn-press h-9 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-[#005596] cursor-pointer shrink-0">
+            Registrar Paro
+          </button>
+        </div>
+      </section>
+
+      <div id="paros-list-container">
+        {{template "paros_list.html" .}}
+      </div>
+    </main>
+  </div>
+  {{template "mobile_nav.html" "paros"}}
+</body>
+</html>

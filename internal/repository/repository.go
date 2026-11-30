@@ -648,6 +648,61 @@ WHERE fecha = ? AND turno = ?;`
 	return int(n), srcFecha, nil
 }
 
+// GetMaquinaPorID obtiene una máquina por su ID.
+func (r *Repository) GetMaquinaPorID(ctx context.Context, id int64) (models.Maquina, error) {
+	const q = `SELECT id, nombre, proceso, created_at FROM maquinas WHERE id = ?;`
+	var m models.Maquina
+	err := r.db.QueryRowContext(ctx, q, id).Scan(&m.ID, &m.Nombre, &m.Proceso, &m.CreatedAt)
+	if err != nil {
+		return m, fmt.Errorf("obteniendo maquina %d: %w", id, err)
+	}
+	return m, nil
+}
+
+// ListParosDetallados devuelve los paros técnicos de una fecha/turno (opcionalmente filtrados por máquina).
+func (r *Repository) ListParosDetallados(ctx context.Context, fecha, turno string, maquinaID int64) ([]models.ParoDetalle, error) {
+	q := `
+SELECT
+	rp.id, rp.asignacion_id, a.fecha, a.turno,
+	COALESCE(a.maquina_id, 0), COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
+	a.operador_id, o.nombre, o.numero_empleado,
+	rp.bloque_horario, rp.categoria_paro, rp.es_justificado, rp.minutos, rp.comentarios, rp.created_at
+FROM registros_paros rp
+JOIN asignaciones_turno a ON a.id = rp.asignacion_id
+JOIN operadores o ON o.id = a.operador_id
+LEFT JOIN maquinas m ON m.id = a.maquina_id
+WHERE a.fecha = ? AND a.turno = ?`
+	args := []any{fecha, turno}
+	if maquinaID > 0 {
+		q += ` AND a.maquina_id = ?`
+		args = append(args, maquinaID)
+	}
+	q += ` ORDER BY rp.id DESC;`
+
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("listando paros detallados: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.ParoDetalle
+	for rows.Next() {
+		var p models.ParoDetalle
+		var justInt int
+		if err := rows.Scan(
+			&p.ID, &p.AsignacionID, &p.Fecha, &p.Turno,
+			&p.MaquinaID, &p.MaquinaNombre, &p.MaquinaProceso,
+			&p.OperadorID, &p.OperadorNombre, &p.OperadorNumEmpleado,
+			&p.BloqueHorario, &p.CategoriaParo, &justInt, &p.Minutos, &p.Comentarios, &p.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("escaneando paro detallado: %w", err)
+		}
+		p.EsJustificado = justInt == 1
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 func inPlaceholders(ids []int64) (string, []any) {
 	ph := make([]string, len(ids))
 	args := make([]any, len(ids))

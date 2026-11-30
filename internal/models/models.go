@@ -255,3 +255,23 @@ type DashboardData struct {
 	CategoriasParo    []CategoriaParoOption `json:"categorias_paro"`
 	Supervisores      []string              `json:"supervisores"`
 }
+
+// ParoDetalle representa un registro de paro técnico enriquecido con máquina y operador asignado.
+type ParoDetalle struct {
+	ID                  int64  `json:"id"`
+	AsignacionID        int64  `json:"asignacion_id"`
+	Fecha               string `json:"fecha"`
+	Turno               string `json:"turno"`
+	MaquinaID           int64  `json:"maquina_id"`
+	MaquinaNombre       string `json:"maquina_nombre"`
+	MaquinaProceso      string `json:"maquina_proceso"`
+	OperadorID          int64  `json:"operador_id"`
+	OperadorNombre      string `json:"operador_nombre"`
+	OperadorNumEmpleado string `json:"operador_num_empleado"`
+	BloqueHorario       string `json:"bloque_horario"`
+	CategoriaParo       string `json:"categoria_paro"`
+	EsJustificado       bool   `json:"es_justificado"`
+	Minutos             int    `json:"minutos"`
+	Comentarios         string `json:"comentarios"`
+	CreatedAt           string `json:"created_at"`
+}

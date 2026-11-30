@@ -28,10 +28,9 @@
           Copiar Turno Previo
         </button>
       </div>
-      <div class="md:hidden px-4 pb-2.5 flex justify-center overflow-x-auto">{{template "nav.html" "pase_lista"}}</div>
     </header>
 
-    <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 space-y-4">
+    <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 pb-24 md:pb-6 space-y-4">
       <form id="filtros-pase"
             hx-get="/pase-lista"
             hx-include="#filtros-pase, [form='filtros-pase']"
@@ -209,5 +208,6 @@
     }
     document.addEventListener('DOMContentLoaded', updatePaseBadge);
   </script>
+  {{template "mobile_nav.html" "pase_lista"}}
 </body>
 </html>

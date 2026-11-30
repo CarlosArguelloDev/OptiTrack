@@ -1,0 +1,131 @@
+{{define "paros_list.html"}}
+{{if .MensajeFlash}}
+<div class="mb-3 flex items-center justify-between rounded-xl border border-[#005596]/20 bg-[#EBF3FA] px-3.5 py-2 text-xs font-medium text-[#005596]">
+  <span>{{.MensajeFlash}}</span>
+  <button type="button" onclick="this.parentElement.remove()" class="cursor-pointer">✕</button>
+</div>
+{{end}}
+
+<!-- KPIs del turno -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+  <div class="card-surface p-3.5">
+    <div class="text-[11px] font-semibold text-slate-500">Paros registrados</div>
+    <div class="mt-1 text-2xl font-bold tabular-nums text-slate-900">{{.TotalParos}}</div>
+  </div>
+  <div class="card-surface p-3.5">
+    <div class="text-[11px] font-semibold text-slate-500">Minutos muertos</div>
+    <div class="mt-1 text-2xl font-bold tabular-nums text-[#E31E24]">{{.TotalMinutos}} <span class="text-xs font-medium text-slate-400">min</span></div>
+  </div>
+  <div class="card-surface p-3.5">
+    <div class="text-[11px] font-semibold text-slate-500">Justificados / No justificados</div>
+    <div class="mt-1 text-sm font-bold tabular-nums text-slate-800">
+      <span class="text-[#005596]">{{.MinutosJustificados}}m</span>
+      <span class="text-slate-300 mx-1">/</span>
+      <span class="text-amber-600">{{.MinutosNoJustificados}}m</span>
+    </div>
+  </div>
+  <div class="card-surface p-3.5">
+    <div class="text-[11px] font-semibold text-slate-500">Máquinas afectadas</div>
+    <div class="mt-1 text-2xl font-bold tabular-nums text-slate-900">{{.MaquinasAfectadas}}</div>
+  </div>
+</section>
+
+<!-- Vista móvil en tarjetas -->
+<div class="space-y-2.5 md:hidden">
+  {{if eq (len .Paros) 0}}
+  <div class="card-surface p-6 text-center text-xs text-slate-500">No hay paros técnicos registrados en este turno.</div>
+  {{end}}
+  {{range .Paros}}
+  <div class="card-surface p-3.5 space-y-2">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <a href="/paros/maquina/{{.MaquinaID}}?fecha={{.Fecha}}&turno={{.Turno}}" class="text-sm font-bold text-[#005596] hover:underline">{{.MaquinaNombre}}</a>
+        <span class="ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq .MaquinaProceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.MaquinaProceso}}</span>
+        <div class="text-[11px] text-slate-600 mt-0.5">{{.OperadorNombre}} <span class="font-mono text-slate-400">({{.OperadorNumEmpleado}})</span></div>
+      </div>
+      <span class="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold tabular-nums text-[#E31E24]">{{.Minutos}} min</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+      <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-700">{{.BloqueHorario}}</span>
+      <span class="font-semibold text-slate-800">{{.CategoriaParo}}</span>
+      {{if .EsJustificado}}
+      <span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">Justificado</span>
+      {{else}}
+      <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">No justificado</span>
+      {{end}}
+    </div>
+    {{if .Comentarios}}
+    <p class="text-[11px] text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5">{{.Comentarios}}</p>
+    {{end}}
+    <div class="flex justify-end pt-1">
+      <button type="button"
+              hx-delete="/paros/{{.ID}}?fecha={{$.Fecha}}&turno={{$.Turno}}&maquina_id={{$.FiltroMaquinaID}}&q={{$.FiltroQuery}}"
+              hx-target="#paros-list-container"
+              hx-swap="innerHTML"
+              hx-confirm="¿Eliminar este registro de paro?"
+              class="text-[11px] font-semibold text-[#E31E24] hover:underline cursor-pointer">
+        Eliminar
+      </button>
+    </div>
+  </div>
+  {{end}}
+</div>
+
+<!-- Vista escritorio en tabla -->
+<div class="hidden md:block dg-card">
+  <div class="overflow-x-auto">
+    <table class="min-w-full border-collapse text-xs">
+      <thead>
+        <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+          <th class="px-3.5 py-2.5 text-left">Máquina</th>
+          <th class="px-3.5 py-2.5 text-left">Operador Asignado</th>
+          <th class="px-3.5 py-2.5 text-left">Bloque</th>
+          <th class="px-3.5 py-2.5 text-left">Motivo de Paro</th>
+          <th class="px-3.5 py-2.5 text-center">Tipo</th>
+          <th class="px-3.5 py-2.5 text-right">Minutos</th>
+          <th class="px-3.5 py-2.5 text-left">Comentarios</th>
+          <th class="px-3.5 py-2.5 text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200/70">
+        {{if eq (len .Paros) 0}}
+        <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">No hay paros técnicos registrados en este turno.</td></tr>
+        {{end}}
+        {{range .Paros}}
+        <tr class="hover:bg-slate-50/70">
+          <td class="px-3.5 py-2.5 whitespace-nowrap">
+            <a href="/paros/maquina/{{.MaquinaID}}?fecha={{.Fecha}}&turno={{.Turno}}" class="font-bold text-[#005596] hover:underline">{{.MaquinaNombre}}</a>
+            <span class="ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq .MaquinaProceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.MaquinaProceso}}</span>
+          </td>
+          <td class="px-3.5 py-2.5 whitespace-nowrap">
+            <span class="font-semibold text-slate-800">{{.OperadorNombre}}</span>
+            <span class="ml-1 font-mono text-[11px] text-slate-400">{{.OperadorNumEmpleado}}</span>
+          </td>
+          <td class="px-3.5 py-2.5 font-mono text-slate-600 whitespace-nowrap">{{.BloqueHorario}}</td>
+          <td class="px-3.5 py-2.5 font-medium text-slate-800">{{.CategoriaParo}}</td>
+          <td class="px-3.5 py-2.5 text-center whitespace-nowrap">
+            {{if .EsJustificado}}
+            <span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">Justificado</span>
+            {{else}}
+            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">No justificado</span>
+            {{end}}
+          </td>
+          <td class="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#E31E24] whitespace-nowrap">{{.Minutos}} min</td>
+          <td class="px-3.5 py-2.5 text-slate-500 max-w-xs truncate">{{if .Comentarios}}{{.Comentarios}}{{else}}—{{end}}</td>
+          <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
+            <button type="button"
+                    hx-delete="/paros/{{.ID}}?fecha={{$.Fecha}}&turno={{$.Turno}}&maquina_id={{$.FiltroMaquinaID}}&q={{$.FiltroQuery}}"
+                    hx-target="#paros-list-container"
+                    hx-swap="innerHTML"
+                    hx-confirm="¿Eliminar este registro de paro?"
+                    class="text-[#E31E24] hover:underline font-semibold cursor-pointer">
+              Eliminar
+            </button>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

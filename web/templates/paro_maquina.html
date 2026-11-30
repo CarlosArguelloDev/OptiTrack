@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paro Técnico {{.Maquina.Nombre}} — OptiTrack</title>
+  {{template "head_styles.html" .}}
+</head>
+<body class="h-full">
+  <div class="min-h-full flex flex-col">
+    <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <a href="/paros" class="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-[#005596]">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>Paros Técnicos</span>
+        </a>
+        <div class="hidden md:flex">{{template "nav.html" "paros"}}</div>
+        <a href="/escaner" class="btn-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#005596] px-3.5 text-xs font-semibold text-white">
+          Escanear Otro QR
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-2xl px-4 py-5 pb-24 md:pb-8 space-y-4">
+      <!-- Tarjeta de Máquina + Selector Fecha/Turno -->
+      <section class="card-surface p-4 space-y-3 enter-fade">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Máquina Escaneada</span>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{.Maquina.Nombre}}</h1>
+          </div>
+          <span class="rounded-full px-3 py-1 text-xs font-bold {{if eq .Maquina.Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">
+            {{.Maquina.Proceso}}
+          </span>
+        </div>
+
+        <form method="GET" action="/paros/maquina/{{.Maquina.ID}}" class="grid grid-cols-2 gap-2 pt-1">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Fecha</label>
+            <input type="date" name="fecha" value="{{.Fecha}}" onchange="this.form.submit()"
+                   class="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Turno</label>
+            <select name="turno" onchange="this.form.submit()"
+                    class="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700">
+              <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
+              <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
+              <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
+            </select>
+          </div>
+        </form>
+      </section>
+
+      <!-- Formulario de Registro de Tiempo Muerto -->
+      <form hx-post="/paros/registrar"
+            hx-target="#maquina-paros-list"
+            hx-swap="innerHTML"
+            hx-on::after-request="if(event.detail.successful){ this.querySelector('textarea[name=comentarios]').value=''; }"
+            class="card-surface p-4 space-y-4 enter-fade">
+        <input type="hidden" name="fecha" value="{{.Fecha}}" />
+        <input type="hidden" name="turno" value="{{.Turno}}" />
+        <input type="hidden" name="maquina_id" value="{{.Maquina.ID}}" />
+
+        <!-- Operador asignado a esta máquina en el turno -->
+        <div class="rounded-xl border border-[#005596]/20 bg-[#EBF3FA]/60 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#005596]">Operador Asignado</span>
+            {{if eq (len .Asignaciones) 0}}
+            <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Sin pase de lista</span>
+            {{else}}
+            <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Asignado en turno</span>
+            {{end}}
+          </div>
+
+          {{if gt (len .Asignaciones) 0}}
+            {{if eq (len .Asignaciones) 1}}
+              {{$a := index .Asignaciones 0}}
+              <input type="hidden" name="asignacion_id" value="{{$a.ID}}" />
+              <div class="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-slate-200/80">
+                <div>
+                  <div class="text-sm font-bold text-slate-900">{{$a.OperadorNombre}}</div>
+                  <div class="text-[11px] font-mono text-slate-500">Nómina: {{$a.OperadorNumero}} · Expertise {{$a.PorcentajeExpertise}}%</div>
+                </div>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{if eq $a.Asistencia "falta"}}bg-rose-100 text-[#E31E24]{{else}}bg-emerald-50 text-emerald-700{{end}}">
+                  {{if $a.Asistencia}}{{$a.Asistencia}}{{else}}asignado{{end}}
+                </span>
+              </div>
+            {{else}}
+              <select name="asignacion_id" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800">
+                {{range .Asignaciones}}
+                <option value="{{.ID}}">{{.OperadorNombre}} ({{.OperadorNumero}})</option>
+                {{end}}
+              </select>
+            {{end}}
+          {{else}}
+            <input type="hidden" name="asignacion_id" value="0" />
+            <p class="text-[11px] text-slate-600">No hay operador asignado aún a {{.Maquina.Nombre}} en este turno. Elige quién la opera:</p>
+            <select name="operador_id" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800">
+              <option value="">Selecciona operador…</option>
+              {{range .Operadores}}
+              <option value="{{.ID}}">{{.Nombre}} ({{.NumeroEmpleado}})</option>
+              {{end}}
+            </select>
+          {{end}}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Bloque horario</label>
+            <select name="bloque_horario" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800">
+              {{range .Bloques}}
+              <option value="{{.}}" {{if eq $.BloqueActual .}}selected{{end}}>{{.}}</option>
+              {{end}}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo del paro técnico</label>
+            <select name="categoria_paro" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800">
+              <option value="">Elige motivo…</option>
+              {{range .CategoriasParo}}
+              <option value="{{.Nombre}}">{{.Nombre}}{{if not .EsJustificado}} (No justificado){{end}}</option>
+              {{end}}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tiempo muerto (minutos)</label>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            {{range $m := (sliceInts 5 10 15 20 30 45 60)}}
+            <button type="button" onclick="setParoMinutos({{$m}})"
+                    class="btn-press rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-[#005596] hover:bg-[#EBF3FA] hover:text-[#005596] cursor-pointer">
+              {{$m}}m
+            </button>
+            {{end}}
+          </div>
+          <input id="paro-minutos-input" type="number" name="minutos" min="1" max="480" value="15" required
+                 class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold tabular-nums text-slate-900 focus:border-[#005596] focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Comentarios / Detalle (opcional)</label>
+          <textarea name="comentarios" rows="2" placeholder="Describe la falla o acción realizada..."
+                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#005596] focus:outline-none"></textarea>
+        </div>
+
+        <button type="submit"
+                class="btn-press w-full h-11 rounded-xl bg-[#E31E24] text-sm font-bold text-white hover:bg-rose-700 shadow-sm cursor-pointer">
+          Registrar Paro Técnico
+        </button>
+      </form>
+
+      <!-- Lista de paros registrados hoy en esta máquina -->
+      <div id="maquina-paros-list">
+        {{template "paro_maquina_list.html" .}}
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function setParoMinutos(m) {
+      const inp = document.getElementById('paro-minutos-input');
+      if (inp) inp.value = m;
+    }
+  </script>
+  {{template "mobile_nav.html" "paros"}}
+</body>
+</html>
+
+{{define "paro_maquina_list.html"}}
+<section class="card-surface p-4 space-y-3">
+  {{if .MensajeFlash}}
+  <div class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+    <span>✓ {{.MensajeFlash}}</span>
+    <button type="button" onclick="this.parentElement.remove()" class="cursor-pointer">✕</button>
+  </div>
+  {{end}}
+
+  <div class="flex items-center justify-between">
+    <h2 class="text-sm font-bold text-slate-900">Paros en {{.Maquina.Nombre}} ({{.Turno}})</h2>
+    <span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#E31E24]">Total: {{.TotalMinutos}} min</span>
+  </div>
+
+  {{if eq (len .Paros) 0}}
+  <p class="text-xs text-slate-500 py-3 text-center">Sin paros registrados en este turno para esta máquina.</p>
+  {{else}}
+  <div class="divide-y divide-slate-100">
+    {{range .Paros}}
+    <div class="py-2.5 flex items-start justify-between gap-3">
+      <div class="space-y-0.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700">{{.BloqueHorario}}</span>
+          <span class="text-xs font-bold text-slate-900">{{.CategoriaParo}}</span>
+        </div>
+        <div class="text-[11px] text-slate-500">Operador: {{.OperadorNombre}} ({{.OperadorNumEmpleado}})</div>
+        {{if .Comentarios}}<div class="text-[11px] text-slate-600">{{.Comentarios}}</div>{{end}}
+      </div>
+      <div class="flex flex-col items-end gap-1 shrink-0">
+        <span class="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold tabular-nums text-[#E31E24]">{{.Minutos}}m</span>
+        <button type="button"
+                hx-delete="/paros/{{.ID}}?fecha={{$.Fecha}}&turno={{$.Turno}}&maquina_id={{$.Maquina.ID}}"
+                hx-target="#maquina-paros-list"
+                hx-swap="innerHTML"
+                hx-confirm="¿Eliminar este paro?"
+                class="text-[11px] font-semibold text-slate-400 hover:text-[#E31E24] cursor-pointer">
+          Eliminar
+        </button>
+      </div>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}

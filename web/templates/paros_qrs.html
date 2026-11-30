@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Etiquetas QR por Máquina — OptiTrack</title>
+  {{template "head_styles.html" .}}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .qr-card { break-inside: avoid; border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="h-full">
+  <div class="min-h-full flex flex-col">
+    <header class="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <a href="/paros" class="flex items-center gap-3 shrink-0">
+          <img src="/static/optibelt-logo.png" alt="Optibelt" class="h-9 w-auto object-contain" />
+          <div class="border-l border-slate-200 pl-3">
+            <span class="text-sm font-bold tracking-tight text-slate-900">Etiquetas QR de Máquinas</span>
+            <p class="text-[11px] text-slate-500 leading-none mt-0.5">Imprimir y pegar en cada equipo</p>
+          </div>
+        </a>
+        <div class="hidden md:flex">{{template "nav.html" "paros"}}</div>
+        <button type="button" onclick="window.print()"
+                class="btn-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#005596] px-4 text-xs font-semibold text-white hover:bg-[#00447A] cursor-pointer">
+          Imprimir etiquetas QR
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
+      <div class="no-print flex items-center justify-between">
+        <p class="text-xs text-slate-500">Cada código QR abre directamente la pantalla de registro de paro técnico de su máquina.</p>
+        <a href="/escaner" class="text-xs font-semibold text-[#005596] hover:underline">Probar en Escáner QR →</a>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+        {{range .Maquinas}}
+        <div class="qr-card card-surface p-4 flex flex-col items-center text-center gap-2.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">OptiTrack · Paro Técnico</div>
+          <div id="qr-box-{{.ID}}" class="p-2 bg-white rounded-xl border border-slate-100"></div>
+          <div>
+            <div class="text-sm font-bold text-slate-900">{{.Nombre}}</div>
+            <div class="text-[11px] font-semibold {{if eq .Proceso "Vulcanized"}}text-orange-600{{else}}text-[#005596]{{end}}">{{.Proceso}}</div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">MAQ-{{.ID}}</div>
+          </div>
+        </div>
+        {{end}}
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!window.QRCode) return;
+      const origin = window.location.origin;
+      const ids = [{{range .Maquinas}}{{.ID}},{{end}}];
+      ids.forEach(id => {
+        const el = document.getElementById('qr-box-' + id);
+        if (!el) return;
+        new QRCode(el, {
+          text: origin + '/paros/maquina/' + id,
+          width: 128,
+          height: 128,
+          colorDark: '#0F172A',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      });
+    });
+  </script>
+  <div class="no-print">{{template "mobile_nav.html" "paros"}}</div>
+</body>
+</html>

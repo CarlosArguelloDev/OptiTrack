@@ -32,8 +32,9 @@ type paseListaRowFormData struct {
 // NewDashboardHandler parsea las plantillas embebidas y construye el handler.
 func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*DashboardHandler, error) {
 	funcs := template.FuncMap{
-		"mul100":  func(v float64) float64 { return v * 100.0 },
-		"slice40": func() []int { return []int{40, 60, 80, 100} },
+		"mul100":    func(v float64) float64 { return v * 100.0 },
+		"slice40":   func() []int { return []int{40, 60, 80, 100} },
+		"sliceInts": func(nums ...int) []int { return nums },
 		"paseRowData": func(item models.PaseListaItem, maqs []models.Maquina, tipos []string) paseListaRowFormData {
 			return paseListaRowFormData{Item: item, Maquinas: maqs, TiposFalta: tipos}
 		},
