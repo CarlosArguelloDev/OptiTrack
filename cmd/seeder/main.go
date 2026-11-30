@@ -11,7 +11,8 @@ import (
 )
 
 func main() {
-	excelPath := flag.String("excel", `C:\Users\IT-Touch\Downloads\OEE PRODUCCION OCTUBRE 2026 REV01\OEE PRODUCCION OCTUBRE 2026 REV01.xlsx`, "Ruta al archivo Excel OEE")
+	excelPath := flag.String("excel", "", "Ruta opcional al archivo Excel OEE (RATE CV / Lista Personal)")
+	reportPath := flag.String("report", `C:\Users\IT-Touch\Downloads\Copy of Confirmaciones 2026_Report.xlsx`, "Ruta al archivo Copy of Confirmaciones 2026_Report.xlsx")
 	dbPath := flag.String("db", "./optitrack.db", "Ruta a la base de datos SQLite")
 	flag.Parse()
 
@@ -25,14 +26,23 @@ func main() {
 		log.Fatalf("error ejecutando migraciones: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	stats, err := seeder.SeedFromExcel(ctx, conn, *excelPath)
-	if err != nil {
-		log.Fatalf("error sembrando catálogos desde Excel: %v", err)
+	if *excelPath != "" {
+		stats, err := seeder.SeedFromExcel(ctx, conn, *excelPath)
+		if err != nil {
+			log.Fatalf("error sembrando catálogos desde Excel: %v", err)
+		}
+		log.Printf("RATE CV / Lista Personal: %d operadores, %d máquinas, %d números de parte (%d omitidas)",
+			stats.Operadores, stats.Maquinas, stats.NumerosParte, stats.Omitidos)
 	}
 
-	log.Printf("Siembra completada: %d operadores, %d máquinas, %d números de parte (%d filas omitidas)",
-		stats.Operadores, stats.Maquinas, stats.NumerosParte, stats.Omitidos)
+	if *reportPath != "" {
+		ops, skipped, err := seeder.SeedConfirmacionesKG(ctx, conn, *reportPath)
+		if err != nil {
+			log.Fatalf("error sembrando desde Confirmaciones KG: %v", err)
+		}
+		log.Printf("Confirmaciones KG: %d operadores actualizados (%d filas omitidas)", ops, skipped)
+	}
 }

@@ -51,15 +51,15 @@ func main() {
 		log.Fatalf("se requieren números de parte sembrados previamente (err=%v, count=%d)", err, len(partes))
 	}
 
-	// Marcar 4 operadores como aprendices con diferentes niveles de expertise
+	// Marcar 4 operadores como aprendices con la escala discreta 40, 60, 80, 100
 	aprendices := []struct {
 		idx int
 		exp int
 	}{
-		{2, 65},
-		{5, 75},
+		{2, 40},
+		{5, 60},
 		{9, 80},
-		{13, 85},
+		{13, 80},
 	}
 	for _, a := range aprendices {
 		if a.idx < len(ops) {

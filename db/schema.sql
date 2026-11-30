@@ -1,12 +1,20 @@
 PRAGMA foreign_keys = ON;
 
--- Catálogo de operadores (proveniente de hoja 'Lista Personal')
+-- Catálogo de operadores (proveniente de hoja 'Confirmaciones KG' / 'Lista Personal')
 CREATE TABLE IF NOT EXISTS operadores (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     numero_empleado TEXT NOT NULL UNIQUE,
     nombre TEXT NOT NULL,
+    gender TEXT NOT NULL DEFAULT '',
+    seniority_group TEXT NOT NULL DEFAULT '',
+    prod_group TEXT NOT NULL DEFAULT '',
+    shift TEXT NOT NULL DEFAULT '',
+    position TEXT NOT NULL DEFAULT '',
+    cc TEXT NOT NULL DEFAULT '',
+    cost_center TEXT NOT NULL DEFAULT '',
+    full_cost_center TEXT NOT NULL DEFAULT '',
     centro_costo TEXT NOT NULL DEFAULT '',
-    porcentaje_expertise INTEGER NOT NULL DEFAULT 100 CHECK (porcentaje_expertise >= 1 AND porcentaje_expertise <= 100),
+    porcentaje_expertise INTEGER NOT NULL DEFAULT 100 CHECK (porcentaje_expertise IN (40, 60, 80, 100)),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -29,12 +37,13 @@ CREATE TABLE IF NOT EXISTS numeros_parte (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Asignación diaria por turno, máquina, operador y número de parte
+-- Asignación diaria / Pase de lista por turno, máquina, operador y número de parte
 CREATE TABLE IF NOT EXISTS asignaciones_turno (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     fecha TEXT NOT NULL, -- Formato ISO YYYY-MM-DD
     turno TEXT NOT NULL CHECK (turno IN ('1er', '2do', '3er')),
     supervisor TEXT NOT NULL DEFAULT '',
+    asistencia TEXT NOT NULL DEFAULT 'presente' CHECK (asistencia IN ('presente', 'falta', 'permiso')),
     operador_id INTEGER NOT NULL,
     maquina_id INTEGER NOT NULL,
     numero_parte_id INTEGER NOT NULL,

@@ -5,8 +5,16 @@ type Operador struct {
 	ID                  int64  `json:"id"`
 	NumeroEmpleado      string `json:"numero_empleado"`
 	Nombre              string `json:"nombre"`
+	Gender              string `json:"gender"`
+	SeniorityGroup      string `json:"seniority_group"`
+	ProdGroup           string `json:"prod_group"`
+	Shift               string `json:"shift"`
+	Position            string `json:"position"`
+	CC                  string `json:"cc"`
+	CostCenter          string `json:"cost_center"`
+	FullCostCenter      string `json:"full_cost_center"`
 	CentroCosto         string `json:"centro_costo"`
-	PorcentajeExpertise int    `json:"porcentaje_expertise"`
+	PorcentajeExpertise int    `json:"porcentaje_expertise"` // 40, 60, 80, 100
 	CreatedAt           string `json:"created_at"`
 }
 
@@ -35,6 +43,7 @@ type AsignacionTurno struct {
 	Fecha         string `json:"fecha"`
 	Turno         string `json:"turno"`
 	Supervisor    string `json:"supervisor"`
+	Asistencia    string `json:"asistencia"` // presente, falta, permiso
 	OperadorID    int64  `json:"operador_id"`
 	MaquinaID     int64  `json:"maquina_id"`
 	NumeroParteID int64  `json:"numero_parte_id"`
@@ -47,6 +56,10 @@ type AsignacionDetalle struct {
 	OperadorNumero     string  `json:"operador_numero"`
 	OperadorNombre     string  `json:"operador_nombre"`
 	OperadorExpertise  int     `json:"operador_expertise"`
+	OperadorProdGroup  string  `json:"operador_prod_group"`
+	OperadorShift      string  `json:"operador_shift"`
+	OperadorCostCenter string  `json:"operador_cost_center"`
+	OperadorSeniority  string  `json:"operador_seniority"`
 	CentroCosto        string  `json:"centro_costo"`
 	MaquinaNombre      string  `json:"maquina_nombre"`
 	MaquinaProceso     string  `json:"maquina_proceso"`
@@ -146,6 +159,55 @@ type CategoriaParoOption struct {
 	EsJustificado bool
 }
 
+// ProcesoResumen agrega los KPIs de un proceso (Confection o Vulcanized) para la vista 50/50.
+type ProcesoResumen struct {
+	Proceso         string  `json:"proceso"`
+	Lineas          int     `json:"lineas"`
+	Presentes       int     `json:"presentes"`
+	TotalPzOK       int     `json:"total_pz_ok"`
+	TotalScrap      int     `json:"total_scrap"`
+	ScrapPct        float64 `json:"scrap_pct"`
+	TotalBrands     float64 `json:"total_brands"`
+	EficienciaPct   float64 `json:"eficiencia_pct"`
+	OEEPct          float64 `json:"oee_pct"`
+	GaugeDashOffset float64 `json:"gauge_dash_offset"`
+}
+
+// MaquinaEstadoRow representa una fila de la tabla de estado por máquina con barras horizontales.
+type MaquinaEstadoRow struct {
+	AsignacionID      int64   `json:"asignacion_id"`
+	MaquinaNombre     string  `json:"maquina_nombre"`
+	Proceso           string  `json:"proceso"`
+	ParteCodigo       string  `json:"parte_codigo"`
+	OperadorID        int64   `json:"operador_id"`
+	OperadorNumero    string  `json:"operador_numero"`
+	OperadorNombre    string  `json:"operador_nombre"`
+	OperadorExpertise int     `json:"operador_expertise"`
+	ProdGroup         string  `json:"prod_group"`
+	Shift             string  `json:"shift"`
+	SeniorityGroup    string  `json:"seniority_group"`
+	Asistencia        string  `json:"asistencia"`
+	PzHoraMeta        float64 `json:"pz_hora_meta"`
+	PzHoraEstandar    float64 `json:"pz_hora_estandar"`
+	TotalPzOK         int     `json:"total_pz_ok"`
+	TotalScrap        int     `json:"total_scrap"`
+	ScrapPct          float64 `json:"scrap_pct"`
+	ScrapBarPct       int     `json:"scrap_bar_pct"`
+	TotalBrands       float64 `json:"total_brands"`
+	EficienciaPct     float64 `json:"eficiencia_pct"`
+	EficienciaBarPct  int     `json:"eficiencia_bar_pct"`
+	OEEPct            float64 `json:"oee_pct"`
+	OEEBarPct         int     `json:"oee_bar_pct"`
+	MinutosParo       int     `json:"minutos_paro"`
+	Semaforo          string  `json:"semaforo"`
+}
+
+// PaseListaItem combina un operador con su asignación del día/turno (si ya tiene) para pasar lista rápido.
+type PaseListaItem struct {
+	Operador   Operador           `json:"operador"`
+	Asignacion *AsignacionDetalle `json:"asignacion,omitempty"`
+}
+
 // DashboardData contiene todo el estado necesario para renderizar el dashboard.
 type DashboardData struct {
 	Fecha            string                `json:"fecha"`
@@ -155,8 +217,20 @@ type DashboardData struct {
 	FiltroProceso    string                `json:"filtro_proceso"`
 	FiltroSupervisor string                `json:"filtro_supervisor"`
 	FiltroEstado     string                `json:"filtro_estado"`
+	FiltroProdGroup  string                `json:"filtro_prod_group"`
+	FiltroShift      string                `json:"filtro_shift"`
+	FiltroCostCenter string                `json:"filtro_cost_center"`
+	FiltroSeniority  string                `json:"filtro_seniority"`
 	Bloques          []string              `json:"bloques"`
 	Filas            []FilaMatriz          `json:"filas"`
+	MaquinasEstado   []MaquinaEstadoRow    `json:"maquinas_estado"`
+	Confection       ProcesoResumen        `json:"confection"`
+	Vulcanized       ProcesoResumen        `json:"vulcanized"`
+	PaseLista        []PaseListaItem       `json:"pase_lista"`
+	ProdGroups       []string              `json:"prod_groups"`
+	Shifts           []string              `json:"shifts"`
+	CostCenters      []string              `json:"cost_centers"`
+	SeniorityGroups  []string              `json:"seniority_groups"`
 	TotalSinFiltro   int                   `json:"total_sin_filtro"`
 	GraficaBloques   []BloqueGrafica       `json:"grafica_bloques"`
 	TopMaquinas      []MaquinaRendimiento  `json:"top_maquinas"`

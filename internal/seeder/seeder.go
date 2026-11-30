@@ -22,6 +22,106 @@ type SeedStats struct {
 	Omitidos     int
 }
 
+// SeedConfirmacionesKG lee únicamente la hoja 'Confirmaciones KG' de Copy of Confirmaciones 2026_Report.xlsx
+// (evitando tocar hojas pesadas como 'BD Confirmaciones') y actualiza los datos completos de operadores.
+func SeedConfirmacionesKG(ctx context.Context, conn *sql.DB, reportPath string) (int, int, error) {
+	f, err := excelize.OpenFile(reportPath)
+	if err != nil {
+		return 0, 0, fmt.Errorf("abriendo reporte (%s): %w", reportPath, err)
+	}
+	defer func() {
+		if closeErr := f.Close(); closeErr != nil {
+			log.Printf("advertencia al cerrar reporte: %v", closeErr)
+		}
+	}()
+
+	rowsIter, err := f.Rows("Confirmaciones KG")
+	if err != nil {
+		return 0, 0, fmt.Errorf("abriendo hoja 'Confirmaciones KG': %w", err)
+	}
+	defer func() { _ = rowsIter.Close() }()
+
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, fmt.Errorf("iniciando transacción: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	repo := repository.New(conn)
+	count, skipped, rowIdx := 0, 0, 0
+
+	for rowsIter.Next() {
+		rowIdx++
+		row, err := rowsIter.Columns()
+		if err != nil {
+			return count, skipped, fmt.Errorf("leyendo fila %d de 'Confirmaciones KG': %w", rowIdx, err)
+		}
+		if rowIdx == 1 {
+			continue // Encabezados
+		}
+		numEmp := cellAt(row, 0) // Col A: ID
+		nombre := cellAt(row, 1) // Col B: Name
+		if numEmp == "" || nombre == "" || !isDigits(numEmp) {
+			skipped++
+			continue
+		}
+		sen := normalizeSpaces(cellAt(row, 3))
+		op := models.Operador{
+			NumeroEmpleado:      numEmp,
+			Nombre:              normalizeSpaces(nombre),
+			Gender:              cellAt(row, 2),
+			SeniorityGroup:      sen,
+			ProdGroup:           cellAt(row, 4),
+			Shift:               cellAt(row, 5),
+			Position:            cellAt(row, 6),
+			CC:                  cellAt(row, 7),
+			CostCenter:          cellAt(row, 8),
+			FullCostCenter:      cellAt(row, 9),
+			CentroCosto:         cellAt(row, 4),
+			PorcentajeExpertise: expertisePorSeniority(sen),
+		}
+		if err := repo.UpsertOperador(ctx, tx, op); err != nil {
+			return count, skipped, fmt.Errorf("fila %d de 'Confirmaciones KG': %w", rowIdx, err)
+		}
+		count++
+	}
+
+	if err := tx.Commit(); err != nil {
+		return count, skipped, fmt.Errorf("confirmando transacción Confirmaciones KG: %w", err)
+	}
+	return count, skipped, nil
+}
+
+func expertisePorSeniority(sen string) int {
+	u := strings.ToUpper(sen)
+	switch {
+	case strings.Contains(u, "3-"):
+		return 40
+	case strings.Contains(u, "4 - 6"), strings.Contains(u, "4-6"):
+		return 60
+	case strings.Contains(u, "6+"):
+		return 80
+	default:
+		return 100
+	}
+}
+
+func normalizeSpaces(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // SeedFromExcel lee las hojas 'Lista Personal' y 'RATE CV' e inserta los catálogos en SQLite.
 func SeedFromExcel(ctx context.Context, conn *sql.DB, excelPath string) (SeedStats, error) {
 	var stats SeedStats

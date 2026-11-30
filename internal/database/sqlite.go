@@ -39,14 +39,50 @@ func Migrate(conn *sql.DB) error {
 	if _, err := conn.Exec(db.SchemaSQL); err != nil {
 		return fmt.Errorf("aplicando migración schema.sql: %w", err)
 	}
-	hasExpertise, err := columnExists(conn, "operadores", "porcentaje_expertise")
-	if err != nil {
-		return fmt.Errorf("verificando columna porcentaje_expertise: %w", err)
+
+	opCols := []struct {
+		name string
+		ddl  string
+	}{
+		{"porcentaje_expertise", "INTEGER NOT NULL DEFAULT 100"},
+		{"gender", "TEXT NOT NULL DEFAULT ''"},
+		{"seniority_group", "TEXT NOT NULL DEFAULT ''"},
+		{"prod_group", "TEXT NOT NULL DEFAULT ''"},
+		{"shift", "TEXT NOT NULL DEFAULT ''"},
+		{"position", "TEXT NOT NULL DEFAULT ''"},
+		{"cc", "TEXT NOT NULL DEFAULT ''"},
+		{"cost_center", "TEXT NOT NULL DEFAULT ''"},
+		{"full_cost_center", "TEXT NOT NULL DEFAULT ''"},
 	}
-	if !hasExpertise {
-		const alter = `ALTER TABLE operadores ADD COLUMN porcentaje_expertise INTEGER NOT NULL DEFAULT 100 CHECK (porcentaje_expertise >= 1 AND porcentaje_expertise <= 100);`
-		if _, err := conn.Exec(alter); err != nil {
-			return fmt.Errorf("agregando columna porcentaje_expertise: %w", err)
+	for _, c := range opCols {
+		ok, err := columnExists(conn, "operadores", c.name)
+		if err != nil {
+			return fmt.Errorf("verificando columna %s en operadores: %w", c.name, err)
+		}
+		if !ok {
+			if _, err := conn.Exec(fmt.Sprintf("ALTER TABLE operadores ADD COLUMN %s %s;", c.name, c.ddl)); err != nil {
+				return fmt.Errorf("agregando columna %s: %w", c.name, err)
+			}
+		}
+	}
+
+	// Normalizar valores previos de expertise a la escala discreta 40, 60, 80, 100.
+	_, _ = conn.Exec(`
+		UPDATE operadores SET porcentaje_expertise = CASE
+			WHEN porcentaje_expertise <= 50 THEN 40
+			WHEN porcentaje_expertise <= 70 THEN 60
+			WHEN porcentaje_expertise <= 90 THEN 80
+			ELSE 100
+		END
+		WHERE porcentaje_expertise NOT IN (40, 60, 80, 100);`)
+
+	hasAsist, err := columnExists(conn, "asignaciones_turno", "asistencia")
+	if err != nil {
+		return fmt.Errorf("verificando columna asistencia: %w", err)
+	}
+	if !hasAsist {
+		if _, err := conn.Exec(`ALTER TABLE asignaciones_turno ADD COLUMN asistencia TEXT NOT NULL DEFAULT 'presente';`); err != nil {
+			return fmt.Errorf("agregando columna asistencia: %w", err)
 		}
 	}
 	return nil
