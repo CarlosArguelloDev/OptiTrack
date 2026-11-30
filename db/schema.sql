@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS numeros_parte (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Asignación diaria / Pase de lista por turno, máquina, operador y número de parte
+-- Asignación diaria / Pase de lista por turno, máquina y operador
 CREATE TABLE IF NOT EXISTS asignaciones_turno (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     fecha TEXT NOT NULL, -- Formato ISO YYYY-MM-DD
@@ -51,8 +51,8 @@ CREATE TABLE IF NOT EXISTS asignaciones_turno (
     asistencia TEXT NOT NULL DEFAULT '' CHECK (asistencia IN ('', 'presente', 'falta')),
     tipo_falta TEXT NOT NULL DEFAULT '',
     operador_id INTEGER NOT NULL,
-    maquina_id INTEGER NOT NULL,
-    numero_parte_id INTEGER NOT NULL,
+    maquina_id INTEGER,
+    numero_parte_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (operador_id) REFERENCES operadores(id) ON DELETE RESTRICT,
     FOREIGN KEY (maquina_id) REFERENCES maquinas(id) ON DELETE RESTRICT,

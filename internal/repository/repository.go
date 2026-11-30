@@ -343,6 +343,8 @@ func (r *Repository) CreateAsignacion(ctx context.Context, a models.AsignacionTu
 	if asist != "falta" {
 		tipoFalta = ""
 	}
+	maqNull := nullInt64(a.MaquinaID)
+	partNull := nullInt64(a.NumeroParteID)
 	const q = `
 INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -353,11 +355,71 @@ ON CONFLICT(fecha, turno, maquina_id, operador_id) DO UPDATE SET
 	numero_parte_id = excluded.numero_parte_id
 RETURNING id;`
 	var id int64
-	err := r.db.QueryRowContext(ctx, q, a.Fecha, a.Turno, a.Supervisor, asist, tipoFalta, a.OperadorID, a.MaquinaID, a.NumeroParteID).Scan(&id)
+	err := r.db.QueryRowContext(ctx, q, a.Fecha, a.Turno, a.Supervisor, asist, tipoFalta, a.OperadorID, maqNull, partNull).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("creando asignacion: %w", err)
 	}
 	return id, nil
+}
+
+// SyncPaseListaOperador reemplaza las asignaciones de un operador en (fecha, turno)
+// permitiendo 1 o varias máquinas (sin número de parte) o 0 máquinas cuando es Falta.
+func (r *Repository) SyncPaseListaOperador(ctx context.Context, fecha, turno, supervisor, asistencia, tipoFalta string, operadorID int64, maquinaIDs []int64) error {
+	asistencia = strings.TrimSpace(asistencia)
+	tipoFalta = strings.TrimSpace(tipoFalta)
+	switch asistencia {
+	case "presente":
+		if len(maquinaIDs) == 0 {
+			return fmt.Errorf("selecciona al menos una máquina para marcar Presente")
+		}
+		tipoFalta = ""
+	case "falta":
+		if tipoFalta == "" {
+			return fmt.Errorf("debe seleccionar un tipo de falta")
+		}
+	default:
+		return fmt.Errorf("asistencia inválida: %q", asistencia)
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("iniciando transacción pase de lista: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM asignaciones_turno WHERE fecha = ? AND turno = ? AND operador_id = ?;`, fecha, turno, operadorID); err != nil {
+		return fmt.Errorf("limpiando asignaciones previas: %w", err)
+	}
+
+	const ins = `INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id) VALUES (?, ?, ?, ?, ?, ?, ?, NULL);`
+	if len(maquinaIDs) == 0 {
+		if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, nil); err != nil {
+			return fmt.Errorf("registrando falta: %w", err)
+		}
+	} else {
+		seen := make(map[int64]bool, len(maquinaIDs))
+		for _, mid := range maquinaIDs {
+			if mid <= 0 || seen[mid] {
+				continue
+			}
+			seen[mid] = true
+			if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, mid); err != nil {
+				return fmt.Errorf("asignando máquina %d: %w", mid, err)
+			}
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("confirmando pase de lista: %w", err)
+	}
+	return nil
+}
+
+func nullInt64(v int64) sql.NullInt64 {
+	if v <= 0 {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: v, Valid: true}
 }
 
 // UpdateAsignacionAsistencia actualiza el estado de pase de lista (presente o falta + tipo_falta).
@@ -382,16 +444,16 @@ func (r *Repository) UpdateAsignacionAsistencia(ctx context.Context, id int64, a
 func (r *Repository) GetAsignacionesConDetalles(ctx context.Context, fecha, turno string) ([]models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), a.created_at,
 	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
-	m.nombre, m.proceso,
-	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
+	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
+	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
 FROM asignaciones_turno a
 JOIN operadores o ON o.id = a.operador_id
-JOIN maquinas m ON m.id = a.maquina_id
-JOIN numeros_parte np ON np.id = a.numero_parte_id
+LEFT JOIN maquinas m ON m.id = a.maquina_id
+LEFT JOIN numeros_parte np ON np.id = a.numero_parte_id
 WHERE a.fecha = ? AND a.turno = ?
-ORDER BY m.proceso ASC, m.nombre ASC, o.nombre ASC;`
+ORDER BY COALESCE(m.proceso, '') ASC, COALESCE(m.nombre, '') ASC, o.nombre ASC;`
 	rows, err := r.db.QueryContext(ctx, q, fecha, turno)
 	if err != nil {
 		return nil, fmt.Errorf("consultando asignaciones (%s, %s): %w", fecha, turno, err)
@@ -525,14 +587,14 @@ func (r *Repository) DeleteRegistroParo(ctx context.Context, id int64) error {
 func (r *Repository) GetAsignacionPorID(ctx context.Context, id int64) (models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, a.maquina_id, a.numero_parte_id, a.created_at,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), a.created_at,
 	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
-	m.nombre, m.proceso,
-	np.codigo, np.pz_hora_estandar, np.cavidades, np.brands_hora
+	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
+	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
 FROM asignaciones_turno a
 JOIN operadores o ON o.id = a.operador_id
-JOIN maquinas m ON m.id = a.maquina_id
-JOIN numeros_parte np ON np.id = a.numero_parte_id
+LEFT JOIN maquinas m ON m.id = a.maquina_id
+LEFT JOIN numeros_parte np ON np.id = a.numero_parte_id
 WHERE a.id = ?;`
 	var d models.AsignacionDetalle
 	err := r.db.QueryRowContext(ctx, q, id).Scan(

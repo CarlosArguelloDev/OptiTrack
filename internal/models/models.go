@@ -212,10 +212,14 @@ type MaquinaEstadoRow struct {
 	Semaforo          string  `json:"semaforo"`
 }
 
-// PaseListaItem combina un operador con su asignación del día/turno (si ya tiene) para pasar lista rápido.
+// PaseListaItem agrupa un operador y sus máquinas asignadas en el turno para pasar lista rápido.
 type PaseListaItem struct {
-	Operador   Operador           `json:"operador"`
-	Asignacion *AsignacionDetalle `json:"asignacion,omitempty"`
+	Operador        Operador `json:"operador"`
+	Asistencia      string   `json:"asistencia"` // "", presente, falta
+	TipoFalta       string   `json:"tipo_falta"`
+	MaquinaIDs      []int64  `json:"maquina_ids"`
+	MaquinasNombres []string `json:"maquinas_nombres"`
+	TieneAsignacion bool     `json:"tiene_asignacion"`
 }
 
 // DashboardData contiene todo el estado necesario para renderizar el dashboard.

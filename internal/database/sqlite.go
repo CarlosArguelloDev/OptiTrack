@@ -118,7 +118,74 @@ func Migrate(conn *sql.DB) error {
 			}
 		}
 	}
+
+	// Hacer nullable maquina_id y numero_parte_id en asignaciones_turno si aún tienen NOT NULL.
+	maqNN, err := columnNotNull(conn, "asignaciones_turno", "maquina_id")
+	if err != nil {
+		return fmt.Errorf("verificando notnull maquina_id: %w", err)
+	}
+	partNN, err := columnNotNull(conn, "asignaciones_turno", "numero_parte_id")
+	if err != nil {
+		return fmt.Errorf("verificando notnull numero_parte_id: %w", err)
+	}
+	if maqNN || partNN {
+		if err := migrateAsignacionesNullable(conn); err != nil {
+			return fmt.Errorf("migrando asignaciones_turno a nullable: %w", err)
+		}
+	}
 	return nil
+}
+
+func columnNotNull(conn *sql.DB, tableName, columnName string) (bool, error) {
+	rows, err := conn.Query(fmt.Sprintf("PRAGMA table_info(%s);", tableName))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, ctype string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return false, err
+		}
+		if name == columnName {
+			return notnull == 1, nil
+		}
+	}
+	return false, rows.Err()
+}
+
+func migrateAsignacionesNullable(conn *sql.DB) error {
+	const script = `
+PRAGMA foreign_keys = OFF;
+BEGIN TRANSACTION;
+CREATE TABLE asignaciones_turno_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha TEXT NOT NULL,
+    turno TEXT NOT NULL CHECK (turno IN ('1er', '2do', '3er')),
+    supervisor TEXT NOT NULL DEFAULT '',
+    asistencia TEXT NOT NULL DEFAULT '' CHECK (asistencia IN ('', 'presente', 'falta')),
+    tipo_falta TEXT NOT NULL DEFAULT '',
+    operador_id INTEGER NOT NULL,
+    maquina_id INTEGER,
+    numero_parte_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (operador_id) REFERENCES operadores(id) ON DELETE RESTRICT,
+    FOREIGN KEY (maquina_id) REFERENCES maquinas(id) ON DELETE RESTRICT,
+    FOREIGN KEY (numero_parte_id) REFERENCES numeros_parte(id) ON DELETE RESTRICT,
+    UNIQUE (fecha, turno, maquina_id, operador_id)
+);
+INSERT INTO asignaciones_turno_new (id, fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id, created_at)
+SELECT id, fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id, created_at FROM asignaciones_turno;
+DROP TABLE asignaciones_turno;
+ALTER TABLE asignaciones_turno_new RENAME TO asignaciones_turno;
+CREATE INDEX IF NOT EXISTS idx_asignaciones_fecha_turno ON asignaciones_turno (fecha, turno);
+CREATE INDEX IF NOT EXISTS idx_asignaciones_maquina ON asignaciones_turno (maquina_id);
+COMMIT;
+PRAGMA foreign_keys = ON;`
+	_, err := conn.Exec(script)
+	return err
 }
 
 func columnExists(conn *sql.DB, tableName, columnName string) (bool, error) {
