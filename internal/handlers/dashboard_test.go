@@ -151,14 +151,13 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("CreateParte falló: code=%d", recParte.Code)
 	}
 
-	// 3. Pasar lista rápido (crea asignación y marca presente) + registrar 18 piezas => 100.0% eficiencia
+	// 3. Pasar lista rápido con múltiples máquinas (sin numero_parte_id) y marcar presente
 	paseForm := url.Values{
-		"fecha":           {"2026-10-16"},
-		"turno":           {"1er"},
-		"operador_id":     {"1"},
-		"maquina_id":      {"1"},
-		"numero_parte_id": {"1"},
-		"asistencia":      {"presente"},
+		"fecha":       {"2026-10-16"},
+		"turno":       {"1er"},
+		"operador_id": {"1"},
+		"maquina_id":  {"1"},
+		"asistencia":  {"presente"},
 	}
 	reqPase := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(paseForm.Encode()))
 	reqPase.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -166,7 +165,25 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	recPase := httptest.NewRecorder()
 	dash.QuickPaseLista(recPase, reqPase)
 	if recPase.Code != http.StatusOK || !strings.Contains(recPase.Body.String(), "CK TEST") {
-		t.Fatalf("QuickPaseLista falló: code=%d", recPase.Code)
+		t.Fatalf("QuickPaseLista falló: code=%d body=%s", recPase.Code, recPase.Body.String())
+	}
+
+	// Marcar presente sin máquina => 400
+	badPase := url.Values{"fecha": {"2026-10-16"}, "turno": {"1er"}, "operador_id": {"1"}, "asistencia": {"presente"}}
+	reqBadPase := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(badPase.Encode()))
+	reqBadPase.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recBadPase := httptest.NewRecorder()
+	dash.QuickPaseLista(recBadPase, reqBadPase)
+	if recBadPase.Code != http.StatusBadRequest {
+		t.Fatalf("presente sin máquina debería devolver 400, obtenido %d", recBadPase.Code)
+	}
+
+	// Asociar numero_parte_id=1 para probar cálculo de producción en TestCatalogosCRUDAndAprendizExpertise
+	if _, err := repo.CreateAsignacion(t.Context(), models.AsignacionTurno{
+		Fecha: "2026-10-16", Turno: "1er", Supervisor: "Jacobo", Asistencia: "presente",
+		OperadorID: 1, MaquinaID: 1, NumeroParteID: 1,
+	}); err != nil {
+		t.Fatal(err)
 	}
 
 	prodForm := url.Values{

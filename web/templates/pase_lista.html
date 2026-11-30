@@ -181,6 +181,19 @@
     function toggleFaltaBox(id) {
       document.getElementById(id).classList.toggle('hidden');
     }
+    function filterMaqList(input) {
+      const q = (input.value || '').trim().toLowerCase();
+      input.parentElement.querySelectorAll('.maq-opt').forEach(lbl => {
+        const txt = (lbl.dataset.label || lbl.textContent || '').toLowerCase();
+        lbl.style.display = !q || txt.includes(q) ? '' : 'none';
+      });
+    }
+    function updateMaqCount(form) {
+      if (!form) return;
+      const n = form.querySelectorAll('input[name="maquina_id"]:checked').length;
+      const badge = form.querySelector('.maq-count');
+      if (badge) badge.textContent = n;
+    }
     document.addEventListener('DOMContentLoaded', updatePaseBadge);
   </script>
 </body>

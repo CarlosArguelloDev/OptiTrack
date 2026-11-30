@@ -35,6 +35,14 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 			}
 			return false
 		},
+		"inInt64Slice": func(items []int64, target int64) bool {
+			for _, it := range items {
+				if it == target {
+					return true
+				}
+			}
+			return false
+		},
 	}
 	tmpl, err := template.New("root").Funcs(funcs).ParseFS(
 		templateFS,
@@ -131,38 +139,33 @@ func (h *DashboardHandler) SetAsistencia(w http.ResponseWriter, r *http.Request)
 	h.renderTarget(w, r, f, "")
 }
 
-// QuickPaseLista pasa lista y asigna máquina/parte en 1 clic desde la vista de Pase de Lista.
+// QuickPaseLista pasa lista y asigna 1 o varias máquinas (sin número de parte) en 1 clic.
 func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Formulario inválido", http.StatusBadRequest)
 		return
 	}
 	f := parseFiltrosFromForm(r)
-	opID, err1 := strconv.ParseInt(r.FormValue("operador_id"), 10, 64)
-	maqID, err2 := strconv.ParseInt(r.FormValue("maquina_id"), 10, 64)
-	npID, err3 := strconv.ParseInt(r.FormValue("numero_parte_id"), 10, 64)
+	opID, err := strconv.ParseInt(r.FormValue("operador_id"), 10, 64)
 	asist := strings.TrimSpace(r.FormValue("asistencia"))
 	tipoFalta := strings.TrimSpace(r.FormValue("tipo_falta"))
-	if err1 != nil || err2 != nil || err3 != nil || opID <= 0 || maqID <= 0 || npID <= 0 {
-		http.Error(w, "Selecciona operador, máquina y número de parte válidos", http.StatusBadRequest)
+	if err != nil || opID <= 0 {
+		http.Error(w, "Operador inválido", http.StatusBadRequest)
 		return
 	}
-	if asist == "falta" && tipoFalta == "" {
-		http.Error(w, "Debes elegir el tipo de falta", http.StatusBadRequest)
-		return
+
+	var maqIDs []int64
+	for _, s := range r.Form["maquina_id"] {
+		if mid, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64); err == nil && mid > 0 {
+			maqIDs = append(maqIDs, mid)
+		}
 	}
-	asig := models.AsignacionTurno{
-		Fecha:         f.Fecha,
-		Turno:         f.Turno,
-		Supervisor:    strings.TrimSpace(r.FormValue("supervisor")),
-		Asistencia:    asist,
-		TipoFalta:     tipoFalta,
-		OperadorID:    opID,
-		MaquinaID:     maqID,
-		NumeroParteID: npID,
-	}
-	if _, err := h.repo.CreateAsignacion(r.Context(), asig); err != nil {
-		http.Error(w, "Error registrando pase de lista: "+err.Error(), http.StatusInternalServerError)
+
+	if err := h.repo.SyncPaseListaOperador(
+		r.Context(), f.Fecha, f.Turno, strings.TrimSpace(r.FormValue("supervisor")),
+		asist, tipoFalta, opID, maqIDs,
+	); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	h.renderTarget(w, r, f, "Pase de lista actualizado.")
@@ -470,18 +473,32 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		brands, sumEf, sumOEE                    float64
 	}
 	maquinasEstado := make([]models.MaquinaEstadoRow, 0, len(asignaciones))
-	asigPorOperador := make(map[int64]*models.AsignacionDetalle, len(asignaciones))
+	asigPorOperador := make(map[int64]*models.PaseListaItem, len(asignaciones))
 
 	pgFilter := toSet(f.ProdGroups)
 	shFilter := toSet(f.Shifts)
 	ccFilter := toSet(f.CostCenters)
 
 	for _, asig := range asignaciones {
+		item := asigPorOperador[asig.OperadorID]
+		if item == nil {
+			item = &models.PaseListaItem{
+				Asistencia:      asig.Asistencia,
+				TipoFalta:       asig.TipoFalta,
+				TieneAsignacion: true,
+			}
+			asigPorOperador[asig.OperadorID] = item
+		}
+		if asig.MaquinaID > 0 {
+			item.MaquinaIDs = append(item.MaquinaIDs, asig.MaquinaID)
+			item.MaquinasNombres = append(item.MaquinasNombres, asig.MaquinaNombre)
+		}
+		if asig.MaquinaID == 0 {
+			continue // Faltas sin máquina asignada no aparecen en el tablero de máquinas
+		}
+
 		aCopy := asig
 		aCopy.PzHoraMetaAjustada = kpi.MetaAjustadaPorExpertise(aCopy.PzHoraEstandar, aCopy.OperadorExpertise)
-		if _, exists := asigPorOperador[aCopy.OperadorID]; !exists {
-			asigPorOperador[aCopy.OperadorID] = &aCopy
-		}
 
 		if f.Proceso != "" && asig.MaquinaProceso != f.Proceso {
 			continue
@@ -786,10 +803,15 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 				continue
 			}
 		}
-		paseLista = append(paseLista, models.PaseListaItem{
-			Operador:   op,
-			Asignacion: asigPorOperador[op.ID],
-		})
+		item := models.PaseListaItem{Operador: op}
+		if prev := asigPorOperador[op.ID]; prev != nil {
+			item.Asistencia = prev.Asistencia
+			item.TipoFalta = prev.TipoFalta
+			item.MaquinaIDs = prev.MaquinaIDs
+			item.MaquinasNombres = prev.MaquinasNombres
+			item.TieneAsignacion = prev.TieneAsignacion
+		}
+		paseLista = append(paseLista, item)
 	}
 
 	return models.DashboardData{
