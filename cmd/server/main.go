@@ -13,7 +13,10 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", ":8080", "Dirección HTTP de escucha")
+	addr := flag.String("addr", ":8080", "Dirección HTTP de escucha (vacío para deshabilitar)")
+	tlsAddr := flag.String("tls-addr", ":8443", "Dirección HTTPS de escucha para escáner QR móvil (vacío para deshabilitar)")
+	tlsCert := flag.String("tls-cert", "./certs/optitrack.crt", "Ruta al certificado TLS")
+	tlsKey := flag.String("tls-key", "./certs/optitrack.key", "Ruta a la llave privada TLS")
 	dbPath := flag.String("db", "./optitrack.db", "Ruta a la base de datos SQLite")
 	flag.Parse()
 
@@ -72,15 +75,40 @@ func main() {
 	mux.HandleFunc("POST /catalogos/partes/{id}", cats.UpdateParte)
 	mux.HandleFunc("DELETE /catalogos/partes/{id}", cats.DeleteParte)
 
-	srv := &http.Server{
-		Addr:              *addr,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      15 * time.Second,
-		IdleTimeout:       60 * time.Second,
+	newServer := func(listenAddr string) *http.Server {
+		return &http.Server{
+			Addr:              listenAddr,
+			Handler:           mux,
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       15 * time.Second,
+			WriteTimeout:      15 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		}
 	}
 
+	if *tlsAddr != "" {
+		if err := ensureSelfSignedCert(*tlsCert, *tlsKey); err != nil {
+			log.Fatalf("error preparando certificado TLS: %v", err)
+		}
+		tlsSrv := newServer(*tlsAddr)
+		log.Printf("OptiTrack HTTPS escuchando en https://localhost%s", *tlsAddr)
+		for _, ip := range localIPv4Addrs() {
+			log.Printf("OptiTrack HTTPS LAN (móvil/QR): https://%s%s", ip.String(), *tlsAddr)
+		}
+		if *addr == "" {
+			if err := tlsSrv.ListenAndServeTLS(*tlsCert, *tlsKey); err != nil && err != http.ErrServerClosed {
+				log.Fatalf("error del servidor HTTPS: %v", err)
+			}
+			return
+		}
+		go func() {
+			if err := tlsSrv.ListenAndServeTLS(*tlsCert, *tlsKey); err != nil && err != http.ErrServerClosed {
+				log.Fatalf("error del servidor HTTPS: %v", err)
+			}
+		}()
+	}
+
+	srv := newServer(*addr)
 	log.Printf("OptiTrack escuchando en http://localhost%s (BD: %s)", *addr, *dbPath)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("error del servidor HTTP: %v", err)
