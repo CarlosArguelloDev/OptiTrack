@@ -9,21 +9,22 @@ import (
 	"optitrack/internal/models"
 )
 
-// CategoriasParo contiene las 13 categorías exactas de la hoja 'Confe y Vulk' (cols W..AI).
+// CategoriasParo contiene las categorías oficiales de paro técnico.
 var CategoriasParo = []models.CategoriaParoOption{
-	{Nombre: "Falta de materiales", EsJustificado: true},
+	{Nombre: "Falta de materiales/cargas", EsJustificado: true},
 	{Nombre: "Planeacion (Falta de brands)", EsJustificado: true},
 	{Nombre: "Ausentismo", EsJustificado: true},
 	{Nombre: "PE Procesos (pruebas)", EsJustificado: true},
 	{Nombre: "Calidad", EsJustificado: true},
 	{Nombre: "Capacitacion", EsJustificado: true},
-	{Nombre: "Arranque y limpieza", EsJustificado: true},
 	{Nombre: "Cambio de materiales, temperaturas, etc", EsJustificado: true},
 	{Nombre: "Revulcanizado", EsJustificado: true},
 	{Nombre: "Junta/ Feed back", EsJustificado: true},
-	{Nombre: "Otros", EsJustificado: true},
-	{Nombre: "Mantenimiento", EsJustificado: false},
-	{Nombre: "Ajuste de maquina (Ajustador Mantto)", EsJustificado: false},
+	{Nombre: "Mantenimiento preventivo", EsJustificado: false},
+	{Nombre: "Mantenimiento correctivo", EsJustificado: false},
+	{Nombre: "Ajustes de Maquina", EsJustificado: false},
+	{Nombre: "Cambio de tambor", EsJustificado: true},
+	{Nombre: "Cambio de perfil", EsJustificado: true},
 }
 
 // TiposFalta define los motivos válidos cuando un operador tiene falta en el pase de lista.
@@ -43,7 +44,6 @@ var TiposFalta = []string{
 	"0201 - Permiso Paternidad",
 	"0300 - Ausentismo Injustificado",
 	"0310 - Permiso Horas",
-	"0400 - Home Office",
 	"0402 - Suspensión",
 	"0500 - Enfermedad General",
 	"501 - Riesgo de trabajo",

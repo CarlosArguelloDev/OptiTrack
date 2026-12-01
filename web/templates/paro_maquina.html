@@ -122,7 +122,7 @@
             <select name="categoria_paro" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800">
               <option value="">Elige motivo…</option>
               {{range .CategoriasParo}}
-              <option value="{{.Nombre}}">{{.Nombre}}{{if not .EsJustificado}} (No justificado){{end}}</option>
+              <option value="{{.Nombre}}">{{.Nombre}}</option>
               {{end}}
             </select>
           </div>

@@ -68,7 +68,7 @@
           <li class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
             <div>
               <span class="font-semibold text-slate-800">{{.CategoriaParo}}</span>
-              <span class="ml-1.5 text-slate-500">({{.Minutos}} min · {{if .EsJustificado}}Justificado{{else}}Mantto{{end}})</span>
+              <span class="ml-1.5 text-slate-500">({{.Minutos}} min)</span>
               {{if .Comentarios}}<div class="text-[11px] text-slate-500">{{.Comentarios}}</div>{{end}}
             </div>
             <button type="button"
@@ -104,7 +104,7 @@
               <select name="categoria_paro" required
                       class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-[#005596] focus:outline-none">
                 {{range .CategoriasParo}}
-                <option value="{{.Nombre}}">{{.Nombre}}{{if not .EsJustificado}} (No just.){{end}}</option>
+                <option value="{{.Nombre}}">{{.Nombre}}</option>
                 {{end}}
               </select>
             </div>

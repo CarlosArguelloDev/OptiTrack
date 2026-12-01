@@ -444,7 +444,7 @@ func (r *Repository) UpdateAsignacionAsistencia(ctx context.Context, id int64, a
 func (r *Repository) GetAsignacionesConDetalles(ctx context.Context, fecha, turno string) ([]models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), a.created_at,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 480), a.created_at,
 	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
 	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
 	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
@@ -464,7 +464,7 @@ ORDER BY COALESCE(m.proceso, '') ASC, COALESCE(m.nombre, '') ASC, o.nombre ASC;`
 	for rows.Next() {
 		var d models.AsignacionDetalle
 		if err := rows.Scan(
-			&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.TipoFalta, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
+			&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.TipoFalta, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.MinutosTrabajados, &d.CreatedAt,
 			&d.OperadorNumero, &d.OperadorNombre, &d.OperadorExpertise, &d.OperadorProdGroup, &d.OperadorShift, &d.OperadorCostCenter, &d.OperadorSeniority, &d.CentroCosto,
 			&d.MaquinaNombre, &d.MaquinaProceso,
 			&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,
@@ -583,11 +583,25 @@ func (r *Repository) DeleteRegistroParo(ctx context.Context, id int64) error {
 	return nil
 }
 
+// UpdateAsignacionMinutos actualiza los minutos trabajados en el turno (0..480) de una asignación.
+func (r *Repository) UpdateAsignacionMinutos(ctx context.Context, id int64, minutos int) error {
+	const q = `UPDATE asignaciones_turno SET minutos_trabajados = ? WHERE id = ?;`
+	res, err := r.db.ExecContext(ctx, q, minutos, id)
+	if err != nil {
+		return fmt.Errorf("actualizando minutos_trabajados %d: %w", id, err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("asignación %d no encontrada", id)
+	}
+	return nil
+}
+
 // GetAsignacionPorID obtiene una asignación específica con sus detalles.
 func (r *Repository) GetAsignacionPorID(ctx context.Context, id int64) (models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), a.created_at,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 480), a.created_at,
 	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
 	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
 	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
@@ -598,7 +612,7 @@ LEFT JOIN numeros_parte np ON np.id = a.numero_parte_id
 WHERE a.id = ?;`
 	var d models.AsignacionDetalle
 	err := r.db.QueryRowContext(ctx, q, id).Scan(
-		&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.TipoFalta, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.CreatedAt,
+		&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.TipoFalta, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.MinutosTrabajados, &d.CreatedAt,
 		&d.OperadorNumero, &d.OperadorNombre, &d.OperadorExpertise, &d.OperadorProdGroup, &d.OperadorShift, &d.OperadorCostCenter, &d.OperadorSeniority, &d.CentroCosto,
 		&d.MaquinaNombre, &d.MaquinaProceso,
 		&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,

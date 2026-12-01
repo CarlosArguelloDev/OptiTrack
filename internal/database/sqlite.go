@@ -97,6 +97,16 @@ func Migrate(conn *sql.DB) error {
 	// Convertir 'permiso' previo a falta con tipo_falta='Permiso' si existiera
 	_, _ = conn.Exec(`UPDATE asignaciones_turno SET asistencia = 'falta', tipo_falta = 'Permiso con goce' WHERE asistencia = 'permiso';`)
 
+	hasMinTrab, err := columnExists(conn, "asignaciones_turno", "minutos_trabajados")
+	if err != nil {
+		return fmt.Errorf("verificando columna minutos_trabajados: %w", err)
+	}
+	if !hasMinTrab {
+		if _, err := conn.Exec(`ALTER TABLE asignaciones_turno ADD COLUMN minutos_trabajados INTEGER NOT NULL DEFAULT 480;`); err != nil {
+			return fmt.Errorf("agregando columna minutos_trabajados: %w", err)
+		}
+	}
+
 	npCols := []struct {
 		name string
 		ddl  string

@@ -7,7 +7,7 @@
 {{end}}
 
 <!-- KPIs del turno -->
-<section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+<section class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
   <div class="card-surface p-3.5">
     <div class="text-[11px] font-semibold text-slate-500">Paros registrados</div>
     <div class="mt-1 text-2xl font-bold tabular-nums text-slate-900">{{.TotalParos}}</div>
@@ -15,14 +15,6 @@
   <div class="card-surface p-3.5">
     <div class="text-[11px] font-semibold text-slate-500">Minutos muertos</div>
     <div class="mt-1 text-2xl font-bold tabular-nums text-[#E31E24]">{{.TotalMinutos}} <span class="text-xs font-medium text-slate-400">min</span></div>
-  </div>
-  <div class="card-surface p-3.5">
-    <div class="text-[11px] font-semibold text-slate-500">Justificados / No justificados</div>
-    <div class="mt-1 text-sm font-bold tabular-nums text-slate-800">
-      <span class="text-[#005596]">{{.MinutosJustificados}}m</span>
-      <span class="text-slate-300 mx-1">/</span>
-      <span class="text-amber-600">{{.MinutosNoJustificados}}m</span>
-    </div>
   </div>
   <div class="card-surface p-3.5">
     <div class="text-[11px] font-semibold text-slate-500">Máquinas afectadas</div>
@@ -48,11 +40,6 @@
     <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
       <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-700">{{.BloqueHorario}}</span>
       <span class="font-semibold text-slate-800">{{.CategoriaParo}}</span>
-      {{if .EsJustificado}}
-      <span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">Justificado</span>
-      {{else}}
-      <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">No justificado</span>
-      {{end}}
     </div>
     {{if .Comentarios}}
     <p class="text-[11px] text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5">{{.Comentarios}}</p>
@@ -81,7 +68,6 @@
           <th class="px-3.5 py-2.5 text-left">Operador Asignado</th>
           <th class="px-3.5 py-2.5 text-left">Bloque</th>
           <th class="px-3.5 py-2.5 text-left">Motivo de Paro</th>
-          <th class="px-3.5 py-2.5 text-center">Tipo</th>
           <th class="px-3.5 py-2.5 text-right">Minutos</th>
           <th class="px-3.5 py-2.5 text-left">Comentarios</th>
           <th class="px-3.5 py-2.5 text-right">Acciones</th>
@@ -89,7 +75,7 @@
       </thead>
       <tbody class="divide-y divide-slate-200/70">
         {{if eq (len .Paros) 0}}
-        <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">No hay paros técnicos registrados en este turno.</td></tr>
+        <tr><td colspan="7" class="px-4 py-10 text-center text-slate-500">No hay paros técnicos registrados en este turno.</td></tr>
         {{end}}
         {{range .Paros}}
         <tr class="hover:bg-slate-50/70">
@@ -103,13 +89,6 @@
           </td>
           <td class="px-3.5 py-2.5 font-mono text-slate-600 whitespace-nowrap">{{.BloqueHorario}}</td>
           <td class="px-3.5 py-2.5 font-medium text-slate-800">{{.CategoriaParo}}</td>
-          <td class="px-3.5 py-2.5 text-center whitespace-nowrap">
-            {{if .EsJustificado}}
-            <span class="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-semibold text-[#005596]">Justificado</span>
-            {{else}}
-            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">No justificado</span>
-            {{end}}
-          </td>
           <td class="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#E31E24] whitespace-nowrap">{{.Minutos}} min</td>
           <td class="px-3.5 py-2.5 text-slate-500 max-w-xs truncate">{{if .Comentarios}}{{.Comentarios}}{{else}}—{{end}}</td>
           <td class="px-3.5 py-2.5 text-right whitespace-nowrap">

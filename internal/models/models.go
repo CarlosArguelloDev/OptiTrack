@@ -50,10 +50,11 @@ type AsignacionTurno struct {
 	Supervisor    string `json:"supervisor"`
 	Asistencia    string `json:"asistencia"` // "", presente, falta
 	TipoFalta     string `json:"tipo_falta"`
-	OperadorID    int64  `json:"operador_id"`
-	MaquinaID     int64  `json:"maquina_id"`
-	NumeroParteID int64  `json:"numero_parte_id"`
-	CreatedAt     string `json:"created_at"`
+	OperadorID        int64  `json:"operador_id"`
+	MaquinaID         int64  `json:"maquina_id"`
+	NumeroParteID     int64  `json:"numero_parte_id"`
+	MinutosTrabajados int    `json:"minutos_trabajados"`
+	CreatedAt         string `json:"created_at"`
 }
 
 // AsignacionDetalle incluye los datos de catálogos unidos a la asignación.
@@ -208,6 +209,7 @@ type MaquinaEstadoRow struct {
 	EficienciaBarPct  int     `json:"eficiencia_bar_pct"`
 	OEEPct            float64 `json:"oee_pct"`
 	OEEBarPct         int     `json:"oee_bar_pct"`
+	MinutosTrabajados int     `json:"minutos_trabajados"`
 	MinutosParo       int     `json:"minutos_paro"`
 	Semaforo          string  `json:"semaforo"`
 }

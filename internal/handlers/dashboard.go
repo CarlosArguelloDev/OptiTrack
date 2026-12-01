@@ -203,6 +203,30 @@ func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request
 	h.renderTarget(w, r, f, "Pase de lista actualizado.")
 }
 
+// SetAsignacionMinutos actualiza los minutos trabajados en el turno (0..480) desde la tabla del tablero.
+func (h *DashboardHandler) SetAsignacionMinutos(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "ID de asignación inválido", http.StatusBadRequest)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+	mins, err := strconv.Atoi(strings.TrimSpace(r.FormValue("minutos_trabajados")))
+	if err != nil || mins < 0 || mins > 480 {
+		http.Error(w, "Los minutos deben estar entre 0 y 480", http.StatusBadRequest)
+		return
+	}
+	if err := h.repo.UpdateAsignacionMinutos(r.Context(), id, mins); err != nil {
+		http.Error(w, "Error actualizando minutos: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(`<span class="text-[10px] font-semibold text-emerald-600">✓</span>`))
+}
+
 // SetOperadorExpertise actualiza el nivel de expertise (40, 60, 80, 100) directo desde la vista principal.
 func (h *DashboardHandler) SetOperadorExpertise(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -653,6 +677,7 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			EficienciaBarPct:  clampBar(efPct),
 			OEEPct:            oeePct,
 			OEEBarPct:         clampBar(oeePct),
+			MinutosTrabajados: asig.MinutosTrabajados,
 			MinutosParo:       fila.TotalMinParoTotal,
 			Semaforo:          fila.SemaforoTurno,
 		})

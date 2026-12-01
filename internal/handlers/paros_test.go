@@ -108,7 +108,7 @@ func TestParosAndQRScannerFlow(t *testing.T) {
 		"maquina_id":     {"1"},
 		"asignacion_id":  {"1"},
 		"bloque_horario": {"08:00-09:00"},
-		"categoria_paro": {"Mantenimiento"},
+		"categoria_paro": {"Mantenimiento correctivo"},
 		"minutos":        {"25"},
 		"comentarios":    {"Falla sensor"},
 	}
@@ -117,7 +117,7 @@ func TestParosAndQRScannerFlow(t *testing.T) {
 	reqReg1.Header.Set("HX-Target", "maquina-paros-list")
 	recReg1 := httptest.NewRecorder()
 	paros.RegistrarParo(recReg1, reqReg1)
-	if recReg1.Code != http.StatusOK || !strings.Contains(recReg1.Body.String(), "Mantenimiento") || !strings.Contains(recReg1.Body.String(), "25m") {
+	if recReg1.Code != http.StatusOK || !strings.Contains(recReg1.Body.String(), "Mantenimiento correctivo") || !strings.Contains(recReg1.Body.String(), "25m") {
 		t.Fatalf("RegistrarParo with existing asignacion failed: code=%d body=%s", recReg1.Code, recReg1.Body.String())
 	}
 
@@ -129,7 +129,7 @@ func TestParosAndQRScannerFlow(t *testing.T) {
 		"asignacion_id":  {"0"},
 		"operador_id":    {"2"},
 		"bloque_horario": {"09:00-10:00"},
-		"categoria_paro": {"Falta de materiales"},
+		"categoria_paro": {"Falta de materiales/cargas"},
 		"minutos":        {"15"},
 	}
 	reqReg2 := httptest.NewRequest(http.MethodPost, "/paros/registrar", strings.NewReader(form2.Encode()))

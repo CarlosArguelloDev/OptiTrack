@@ -52,6 +52,7 @@ func main() {
 	mux.HandleFunc("POST /asignaciones", dash.CreateAsignacion)
 	mux.HandleFunc("POST /asignaciones/copiar", dash.CopyAsignaciones)
 	mux.HandleFunc("POST /asignaciones/{id}/asistencia", dash.SetAsistencia)
+	mux.HandleFunc("POST /asignaciones/{id}/minutos", dash.SetAsignacionMinutos)
 	mux.HandleFunc("DELETE /asignaciones/{id}", dash.DeleteAsignacion)
 	mux.HandleFunc("POST /operadores/{id}/expertise", dash.SetOperadorExpertise)
 	mux.HandleFunc("POST /registros/produccion", dash.UpsertProduccion)

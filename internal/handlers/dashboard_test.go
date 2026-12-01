@@ -215,6 +215,26 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("aprendiz al 60%% con 18/30 pz debería dar 100.0%%, body=%s", recProd.Body.String())
 	}
 
+	// 3a. Actualizar minutos trabajados en el turno (0..480)
+	minForm := url.Values{"minutos_trabajados": {"240"}}
+	reqMin := httptest.NewRequest(http.MethodPost, "/asignaciones/"+strconv.FormatInt(asigID, 10)+"/minutos", strings.NewReader(minForm.Encode()))
+	reqMin.SetPathValue("id", strconv.FormatInt(asigID, 10))
+	reqMin.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recMin := httptest.NewRecorder()
+	dash.SetAsignacionMinutos(recMin, reqMin)
+	if recMin.Code != http.StatusOK {
+		t.Fatalf("SetAsignacionMinutos(240) falló: code=%d body=%s", recMin.Code, recMin.Body.String())
+	}
+	badMinForm := url.Values{"minutos_trabajados": {"500"}}
+	reqBadMin := httptest.NewRequest(http.MethodPost, "/asignaciones/"+strconv.FormatInt(asigID, 10)+"/minutos", strings.NewReader(badMinForm.Encode()))
+	reqBadMin.SetPathValue("id", strconv.FormatInt(asigID, 10))
+	reqBadMin.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recBadMin := httptest.NewRecorder()
+	dash.SetAsignacionMinutos(recBadMin, reqBadMin)
+	if recBadMin.Code != http.StatusBadRequest {
+		t.Fatalf("SetAsignacionMinutos(500) debería devolver 400, obtenido %d", recBadMin.Code)
+	}
+
 	// 3b. Cambiar expertise directo a 80% y validar que falta requiere tipo_falta
 	expForm := url.Values{"porcentaje_expertise": {"80"}, "fecha": {"2026-10-16"}, "turno": {"1er"}}
 	reqExp := httptest.NewRequest(http.MethodPost, "/operadores/1/expertise", strings.NewReader(expForm.Encode()))
