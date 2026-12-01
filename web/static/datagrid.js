@@ -282,24 +282,37 @@
   }
 
   function applyPinnedOffsets(table) {
+    const isDesktop = window.innerWidth >= 768;
     const headers = Array.from(table.querySelectorAll('thead th'));
     const rows = Array.from(table.querySelectorAll('tbody tr[data-row]'));
     let left = 0;
     let lastPinIdx = -1;
     headers.forEach((th, idx) => {
-      if (th.style.display === 'none') return;
-      if (th.classList.contains('dg-pin')) {
-        th.style.left = left + 'px';
+      const isDesktopOnly = th.classList.contains('dg-pin-desktop');
+      const shouldPin = (th.classList.contains('dg-pin') && !isDesktopOnly) || (isDesktop && isDesktopOnly);
+      if (th.style.display === 'none' || !shouldPin) {
+        if (isDesktopOnly) th.classList.remove('dg-pin');
+        th.style.left = '';
         rows.forEach((tr) => {
           const td = tr.children[idx];
           if (td) {
-            td.classList.add('dg-pin');
-            td.style.left = left + 'px';
+            td.classList.remove('dg-pin');
+            td.style.left = '';
           }
         });
-        left += th.offsetWidth || 0;
-        lastPinIdx = idx;
+        return;
       }
+      th.classList.add('dg-pin');
+      th.style.left = left + 'px';
+      rows.forEach((tr) => {
+        const td = tr.children[idx];
+        if (td) {
+          td.classList.add('dg-pin');
+          td.style.left = left + 'px';
+        }
+      });
+      left += th.offsetWidth || 0;
+      lastPinIdx = idx;
     });
     headers.forEach((th, idx) => th.classList.toggle('dg-pin-last', idx === lastPinIdx));
     rows.forEach((tr) => {
@@ -426,4 +439,7 @@
 
   document.addEventListener('DOMContentLoaded', initAll);
   document.addEventListener('htmx:afterSwap', initAll);
+  window.addEventListener('resize', () => {
+    document.querySelectorAll('[data-dg] table').forEach(applyPinnedOffsets);
+  });
 })();
