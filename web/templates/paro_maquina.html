@@ -82,7 +82,7 @@
               <div class="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-slate-200/80">
                 <div>
                   <div class="text-sm font-bold text-slate-900">{{$a.OperadorNombre}}</div>
-                  <div class="text-[11px] font-mono text-slate-500">Nómina: {{$a.OperadorNumero}} · Expertise {{$a.PorcentajeExpertise}}%</div>
+                  <div class="text-[11px] font-mono text-slate-500">Nómina: {{$a.OperadorNumero}} · Expertise {{$a.OperadorExpertise}}%</div>
                 </div>
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{if eq $a.Asistencia "falta"}}bg-rose-100 text-[#E31E24]{{else}}bg-emerald-50 text-emerald-700{{end}}">
                   {{if $a.Asistencia}}{{$a.Asistencia}}{{else}}asignado{{end}}

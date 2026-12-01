@@ -97,7 +97,7 @@ func TestParosAndQRScannerFlow(t *testing.T) {
 	reqMaq.SetPathValue("id", "1")
 	recMaq := httptest.NewRecorder()
 	paros.ServeParoMaquina(recMaq, reqMaq)
-	if recMaq.Code != http.StatusOK || !strings.Contains(recMaq.Body.String(), "UKG01") || !strings.Contains(recMaq.Body.String(), "Carlos Pérez") {
+	if recMaq.Code != http.StatusOK || !strings.Contains(recMaq.Body.String(), "UKG01") || !strings.Contains(recMaq.Body.String(), "Carlos Pérez") || !strings.Contains(recMaq.Body.String(), "Registrar Paro Técnico") || strings.Contains(recMaq.Body.String(), "can't evaluate field") {
 		t.Fatalf("ServeParoMaquina failed: code=%d body=%s", recMaq.Code, recMaq.Body.String())
 	}
 
