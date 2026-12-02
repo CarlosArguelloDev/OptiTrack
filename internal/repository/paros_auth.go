@@ -190,9 +190,6 @@ func (r *Repository) CreateParoMaquina(ctx context.Context, p models.ParoMaquina
 	if p.AsignacionID > 0 {
 		asigVal = p.AsignacionID
 	}
-	if p.PorcentajeFuncionamiento == 0 {
-		p.PorcentajeFuncionamiento = 100
-	}
 	if p.Estado == "" {
 		p.Estado = "reportado"
 	}

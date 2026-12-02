@@ -18,17 +18,13 @@
           <span>Tabla de Paros</span>
         </a>
         {{else}}
-        <a href="/escaner" class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#005596]">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-          <span>Escáner QR</span>
-        </a>
+        <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+          <img src="/static/optibelt-logo.png" alt="Optibelt" class="h-7 w-auto object-contain" />
+          <span>Paro Técnico</span>
+        </div>
         {{end}}
 
-        {{if and .CurrentUser (eq .CurrentUser.Rol "lider")}}
-        <div class="hidden md:flex">{{template "nav.html" "paros"}}</div>
-        {{end}}
+        <div class="hidden md:flex">{{template "nav.html" (navCtx "paros" .CurrentUser)}}</div>
 
         <div class="flex items-center gap-2">
           {{if .CurrentUser}}
@@ -115,10 +111,10 @@
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">% al que funciona la máquina</label>
           <input type="hidden" id="pct-operador-val" name="porcentaje_funcionamiento" value="{{.ParoActivo.PorcentajeFuncionamiento}}" />
-          <div class="grid grid-cols-4 gap-2">
-            {{range $p := (sliceInts 25 50 75 100)}}
+          <div class="grid grid-cols-5 gap-1.5">
+            {{range $p := (sliceInts 0 25 50 75 100)}}
             <button type="button" onclick="selectPct('pct-operador-val', 'pct-op-btn', {{$p}}, this)"
-                    class="pct-op-btn btn-press h-11 rounded-xl border text-sm font-bold cursor-pointer {{if eq $.ParoActivo.PorcentajeFuncionamiento $p}}bg-[#005596] text-white border-[#005596]{{else}}bg-white text-slate-700 border-slate-200{{end}}">
+                    class="pct-op-btn btn-press h-11 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer {{if eq $.ParoActivo.PorcentajeFuncionamiento $p}}bg-[#005596] text-white border-[#005596]{{else}}bg-white text-slate-700 border-slate-200{{end}}">
               {{$p}}%
             </button>
             {{end}}
@@ -161,10 +157,10 @@
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1.5">% de funcionamiento de la máquina</label>
             <input type="hidden" id="pct-cierre-val" name="porcentaje_funcionamiento" value="{{.ParoActivo.PorcentajeFuncionamiento}}" />
-            <div class="grid grid-cols-4 gap-2">
-              {{range $p := (sliceInts 25 50 75 100)}}
+            <div class="grid grid-cols-5 gap-1.5">
+              {{range $p := (sliceInts 0 25 50 75 100)}}
               <button type="button" onclick="selectPct('pct-cierre-val', 'pct-close-btn', {{$p}}, this)"
-                      class="pct-close-btn btn-press h-11 rounded-xl border text-sm font-bold cursor-pointer {{if eq $.ParoActivo.PorcentajeFuncionamiento $p}}bg-[#005596] text-white border-[#005596]{{else}}bg-white text-slate-700 border-slate-200{{end}}">
+                      class="pct-close-btn btn-press h-11 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer {{if eq $.ParoActivo.PorcentajeFuncionamiento $p}}bg-[#005596] text-white border-[#005596]{{else}}bg-white text-slate-700 border-slate-200{{end}}">
                 {{$p}}%
               </button>
               {{end}}
@@ -244,12 +240,6 @@
       btn.classList.add('bg-[#005596]', 'text-white', 'border-[#005596]');
     }
   </script>
-  {{if and .CurrentUser (eq .CurrentUser.Rol "lider")}}
-    {{template "mobile_nav.html" "paros"}}
-  {{else if .CurrentUser}}
-    {{template "mobile_nav_mantto.html" "paros"}}
-  {{else}}
-    {{template "mobile_nav_operador.html" "escaner"}}
-  {{end}}
+  {{template "mobile_nav.html" (navCtx "paros" .CurrentUser)}}
 </body>
 </html>

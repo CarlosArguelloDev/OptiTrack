@@ -35,6 +35,13 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 		"mul100":    func(v float64) float64 { return v * 100.0 },
 		"slice40":   func() []int { return []int{40, 60, 80, 100} },
 		"sliceInts": func(nums ...int) []int { return nums },
+		"navCtx": func(tab string, u *models.Usuario) map[string]any {
+			rol := ""
+			if u != nil {
+				rol = u.Rol
+			}
+			return map[string]any{"Tab": tab, "Rol": rol, "User": u}
+		},
 		"paseRowData": func(item models.PaseListaItem, maqs []models.Maquina, tipos []string) paseListaRowFormData {
 			return paseListaRowFormData{Item: item, Maquinas: maqs, TiposFalta: tipos}
 		},
@@ -93,6 +100,7 @@ func (h *DashboardHandler) ServeDashboard(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Error cargando datos del dashboard: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	data.CurrentUser = CurrentUser(r)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" {
@@ -114,6 +122,7 @@ func (h *DashboardHandler) ServePaseLista(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Error cargando pase de lista: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	data.CurrentUser = CurrentUser(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "pase-lista-container" {
 		if err := h.tmpl.ExecuteTemplate(w, "pase_lista_list.html", data); err != nil {
@@ -260,6 +269,7 @@ func (h *DashboardHandler) renderTarget(w http.ResponseWriter, r *http.Request, 
 		http.Error(w, "Error reconstruyendo vista: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	data.CurrentUser = CurrentUser(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Target") == "pase-lista-container" {
 		if err := h.tmpl.ExecuteTemplate(w, "pase_lista_list.html", data); err != nil {

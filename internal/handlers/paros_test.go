@@ -65,9 +65,17 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetUsuarioByUsername lider: %v", err)
 	}
+	jefeUser, err := repo.GetUsuarioByUsername(t.Context(), "jefe")
+	if err != nil {
+		t.Fatalf("GetUsuarioByUsername jefe: %v", err)
+	}
+	adminUser, err := repo.GetUsuarioByUsername(t.Context(), "admin")
+	if err != nil {
+		t.Fatalf("GetUsuarioByUsername admin: %v", err)
+	}
 
-	// 1. RBAC: Operador (sin login) es redirigido a /login si intenta entrar a /paros o /
-	protectedParos := auth.RequireRoles("mantenimiento", "lider")(http.HandlerFunc(paros.ServeParos))
+	// 1. RBAC: Operador (sin login) es redirigido a /login en rutas protegidas
+	protectedParos := auth.RequireRoles("mantenimiento", "lider", "jefe_produccion", "admin")(http.HandlerFunc(paros.ServeParos))
 	reqAnonParos := httptest.NewRequest(http.MethodGet, "/paros", nil)
 	recAnonParos := httptest.NewRecorder()
 	protectedParos.ServeHTTP(recAnonParos, reqAnonParos)
@@ -75,14 +83,59 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected anonymous /paros to redirect to /login, got %d %s", recAnonParos.Code, recAnonParos.Header().Get("Location"))
 	}
 
-	// RBAC: Mantenimiento es redirigido a /paros si intenta entrar a / (solo Líder)
-	protectedDash := auth.RequireRoles("lider")(http.HandlerFunc(dash.ServeDashboard))
-	reqManttoDash := httptest.NewRequest(http.MethodGet, "/", nil)
-	reqManttoDash = reqManttoDash.WithContext(WithUser(reqManttoDash.Context(), &manttoUser))
-	recManttoDash := httptest.NewRecorder()
-	protectedDash.ServeHTTP(recManttoDash, reqManttoDash)
-	if recManttoDash.Code != http.StatusSeeOther || recManttoDash.Header().Get("Location") != "/paros" {
-		t.Fatalf("expected mantto on / to redirect to /paros, got %d %s", recManttoDash.Code, recManttoDash.Header().Get("Location"))
+	// RBAC: Mantenimiento bloqueado de /pase-lista y /
+	protectedPase := auth.RequireRoles("lider", "jefe_produccion", "admin")(http.HandlerFunc(dash.ServePaseLista))
+	reqManttoPase := httptest.NewRequest(http.MethodGet, "/pase-lista", nil)
+	reqManttoPase = reqManttoPase.WithContext(WithUser(reqManttoPase.Context(), &manttoUser))
+	recManttoPase := httptest.NewRecorder()
+	protectedPase.ServeHTTP(recManttoPase, reqManttoPase)
+	if recManttoPase.Code != http.StatusSeeOther || recManttoPase.Header().Get("Location") != "/paros" {
+		t.Fatalf("expected mantto on /pase-lista to redirect to /paros, got %d %s", recManttoPase.Code, recManttoPase.Header().Get("Location"))
+	}
+
+	// RBAC: Team Leader permitido en /pase-lista, bloqueado de / y /usuarios
+	reqLiderPase := httptest.NewRequest(http.MethodGet, "/pase-lista", nil)
+	reqLiderPase = reqLiderPase.WithContext(WithUser(reqLiderPase.Context(), &liderUser))
+	recLiderPase := httptest.NewRecorder()
+	protectedPase.ServeHTTP(recLiderPase, reqLiderPase)
+	if recLiderPase.Code != http.StatusOK {
+		t.Fatalf("expected lider on /pase-lista to succeed, got %d", recLiderPase.Code)
+	}
+
+	protectedDash := auth.RequireRoles("jefe_produccion", "admin")(http.HandlerFunc(dash.ServeDashboard))
+	reqLiderDash := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqLiderDash = reqLiderDash.WithContext(WithUser(reqLiderDash.Context(), &liderUser))
+	recLiderDash := httptest.NewRecorder()
+	protectedDash.ServeHTTP(recLiderDash, reqLiderDash)
+	if recLiderDash.Code != http.StatusSeeOther || recLiderDash.Header().Get("Location") != "/pase-lista" {
+		t.Fatalf("expected lider on / to redirect to /pase-lista, got %d %s", recLiderDash.Code, recLiderDash.Header().Get("Location"))
+	}
+
+	// RBAC: Jefe de Producción permitido en /, bloqueado de /usuarios
+	reqJefeDash := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqJefeDash = reqJefeDash.WithContext(WithUser(reqJefeDash.Context(), &jefeUser))
+	recJefeDash := httptest.NewRecorder()
+	protectedDash.ServeHTTP(recJefeDash, reqJefeDash)
+	if recJefeDash.Code != http.StatusOK {
+		t.Fatalf("expected jefe_produccion on / to succeed, got %d", recJefeDash.Code)
+	}
+
+	protectedUsers := auth.RequireRoles("admin")(http.HandlerFunc(auth.ServeUsuarios))
+	reqJefeUsers := httptest.NewRequest(http.MethodGet, "/usuarios", nil)
+	reqJefeUsers = reqJefeUsers.WithContext(WithUser(reqJefeUsers.Context(), &jefeUser))
+	recJefeUsers := httptest.NewRecorder()
+	protectedUsers.ServeHTTP(recJefeUsers, reqJefeUsers)
+	if recJefeUsers.Code != http.StatusForbidden {
+		t.Fatalf("expected jefe_produccion on /usuarios to get 403, got %d", recJefeUsers.Code)
+	}
+
+	// RBAC: Admin permitido en /usuarios
+	reqAdminUsers := httptest.NewRequest(http.MethodGet, "/usuarios", nil)
+	reqAdminUsers = reqAdminUsers.WithContext(WithUser(reqAdminUsers.Context(), &adminUser))
+	recAdminUsers := httptest.NewRecorder()
+	protectedUsers.ServeHTTP(recAdminUsers, reqAdminUsers)
+	if recAdminUsers.Code != http.StatusOK {
+		t.Fatalf("expected admin on /usuarios to succeed, got %d", recAdminUsers.Code)
 	}
 
 	// 2. Mantenimiento escanea máquina operando (PRENSA-02, id=2): NO debe crear paro
@@ -98,7 +151,7 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected no active paro on machine 2")
 	}
 
-	// 3. ETAPA 1: Operador (sin login) escanea UKG01 (id=1) -> entra en paro automático ('reportado')
+	// 3. ETAPA 1: Operador (sin login) escanea UKG01 (id=1) -> entra en paro automático ('reportado') con 0% por defecto
 	reqOpScan := httptest.NewRequest(http.MethodGet, "/paros/maquina/1", nil)
 	reqOpScan.SetPathValue("id", "1")
 	recOpScan := httptest.NewRecorder()
@@ -107,14 +160,14 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected operador scan to open paro automatically, code=%d", recOpScan.Code)
 	}
 	paro, err := repo.GetParoActivoPorMaquina(t.Context(), 1)
-	if err != nil || paro == nil || paro.Estado != "reportado" || paro.HoraInicio == "" {
-		t.Fatalf("expected active paro in 'reportado', got %+v err=%v", paro, err)
+	if err != nil || paro == nil || paro.Estado != "reportado" || paro.HoraInicio == "" || paro.PorcentajeFuncionamiento != 0 {
+		t.Fatalf("expected active paro in 'reportado' with 0%% default, got %+v err=%v", paro, err)
 	}
 
-	// Operador selecciona tipo de paro y % de funcionamiento (50%)
+	// Operador selecciona tipo de paro y 0% de funcionamiento
 	opForm := url.Values{
 		"categoria_paro":            {"Mantenimiento correctivo"},
-		"porcentaje_funcionamiento": {"50"},
+		"porcentaje_funcionamiento": {"0"},
 	}
 	reqOpUpd := httptest.NewRequest(http.MethodPost, "/paros/1/operador", strings.NewReader(opForm.Encode()))
 	reqOpUpd.SetPathValue("id", "1")
@@ -162,12 +215,12 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected resolved paro with 75%% and minutos>=1, got %+v err=%v", closed, err)
 	}
 
-	// 6. Líder puede ver /paros, /usuarios y /escaner
-	reqList := httptest.NewRequest(http.MethodGet, "/paros", nil)
-	reqList = reqList.WithContext(WithUser(reqList.Context(), &liderUser))
-	recList := httptest.NewRecorder()
-	paros.ServeParos(recList, reqList)
-	if recList.Code != http.StatusOK || !strings.Contains(recList.Body.String(), "Ajustes de Maquina") {
-		t.Fatalf("ServeParos for lider failed: code=%d", recList.Code)
+	// 6. Verificar que /paros/qrs apunta a https://192.168.16.57:8443
+	reqQRs := httptest.NewRequest(http.MethodGet, "/paros/qrs", nil)
+	reqQRs = reqQRs.WithContext(WithUser(reqQRs.Context(), &manttoUser))
+	recQRs := httptest.NewRecorder()
+	paros.ServeMaquinasQRs(recQRs, reqQRs)
+	if recQRs.Code != http.StatusOK || !strings.Contains(recQRs.Body.String(), "https://192.168.16.57:8443") {
+		t.Fatalf("expected /paros/qrs to contain https://192.168.16.57:8443, got code=%d", recQRs.Code)
 	}
 }

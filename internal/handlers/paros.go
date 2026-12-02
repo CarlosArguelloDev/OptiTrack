@@ -54,13 +54,6 @@ type paroMaquinaViewData struct {
 	CurrentUser    *models.Usuario
 }
 
-type escanerViewData struct {
-	Maquinas    []models.Maquina
-	Fecha       string
-	Turno       string
-	CurrentUser *models.Usuario
-}
-
 func turnoActual(now time.Time) string {
 	h := now.Hour()
 	switch {
@@ -88,7 +81,7 @@ func bloqueActual(now time.Time, turno string) string {
 }
 
 func isValidPct(pct int) bool {
-	return pct == 25 || pct == 50 || pct == 75 || pct == 100
+	return pct == 0 || pct == 25 || pct == 50 || pct == 75 || pct == 100
 }
 
 func (h *ParosHandler) parseFechaTurno(r *http.Request) (string, string) {
@@ -260,7 +253,7 @@ func (h *ParosHandler) ServeParoMaquina(w http.ResponseWriter, r *http.Request) 
 				OperadorNombre:           opNombre,
 				OperadorNumEmpleado:      opNum,
 				Estado:                   "reportado",
-				PorcentajeFuncionamiento: 100,
+				PorcentajeFuncionamiento: 0,
 				HoraInicio:               nowStr,
 			}
 			newID, err := h.repo.CreateParoMaquina(r.Context(), newParo)
@@ -330,7 +323,7 @@ func (h *ParosHandler) ActualizarParoOperador(w http.ResponseWriter, r *http.Req
 	if categoria == "" || errPct != nil || !isValidPct(pct) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusBadRequest)
-		data, _ := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, &paro, "", "Selecciona el tipo de paro y un % válido (25, 50, 75 o 100).")
+		data, _ := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, &paro, "", "Selecciona el tipo de paro y un % válido (0, 25, 50, 75 o 100).")
 		_ = h.tmpl.ExecuteTemplate(w, "paro_maquina.html", data)
 		return
 	}
@@ -455,25 +448,6 @@ func (h *ParosHandler) EliminarParo(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := h.tmpl.ExecuteTemplate(w, "paros_list.html", data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-// ServeEscaner renderiza el hub móvil de escáner QR con cámara y fallback manual.
-func (h *ParosHandler) ServeEscaner(w http.ResponseWriter, r *http.Request) {
-	fecha, turno := h.parseFechaTurno(r)
-	maquinas, err := h.repo.ListMaquinas(r.Context())
-	if err != nil {
-		http.Error(w, "Error cargando máquinas: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := h.tmpl.ExecuteTemplate(w, "escaner.html", escanerViewData{
-		Maquinas:    maquinas,
-		Fecha:       fecha,
-		Turno:       turno,
-		CurrentUser: CurrentUser(r),
-	}); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

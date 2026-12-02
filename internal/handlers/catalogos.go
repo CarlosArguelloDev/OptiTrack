@@ -41,15 +41,17 @@ type operadoresVM struct {
 	ErrorMsg         string
 	SuccessMsg       string
 	Operadores       []models.Operador
+	CurrentUser      *models.Usuario
 }
 
 type maquinasVM struct {
-	ActiveTab  string
-	Query      string
-	Proceso    string
-	ErrorMsg   string
-	SuccessMsg string
-	Maquinas   []models.Maquina
+	ActiveTab   string
+	Query       string
+	Proceso     string
+	ErrorMsg    string
+	SuccessMsg  string
+	Maquinas    []models.Maquina
+	CurrentUser *models.Usuario
 }
 
 type partesVM struct {
@@ -59,6 +61,7 @@ type partesVM struct {
 	ErrorMsg     string
 	SuccessMsg   string
 	NumerosParte []models.NumeroParte
+	CurrentUser  *models.Usuario
 }
 
 // --- OPERADORES ---
@@ -217,6 +220,7 @@ func (h *CatalogosHandler) renderOperadores(w http.ResponseWriter, r *http.Reque
 		ErrorMsg:         errMsg,
 		SuccessMsg:       okMsg,
 		Operadores:       filtered,
+		CurrentUser:      CurrentUser(r),
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "tabla-operadores" {
@@ -357,9 +361,10 @@ func (h *CatalogosHandler) renderMaquinas(w http.ResponseWriter, r *http.Request
 		ActiveTab:  "maquinas",
 		Query:      q,
 		Proceso:    proc,
-		ErrorMsg:   errMsg,
-		SuccessMsg: okMsg,
-		Maquinas:   maqs,
+		ErrorMsg:    errMsg,
+		SuccessMsg:  okMsg,
+		Maquinas:    maqs,
+		CurrentUser: CurrentUser(r),
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "tabla-maquinas" {
@@ -469,6 +474,7 @@ func (h *CatalogosHandler) renderPartes(w http.ResponseWriter, r *http.Request, 
 		ErrorMsg:     errMsg,
 		SuccessMsg:   okMsg,
 		NumerosParte: partes,
+		CurrentUser:  CurrentUser(r),
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "tabla-partes" {

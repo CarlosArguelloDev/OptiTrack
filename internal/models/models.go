@@ -256,6 +256,7 @@ type DashboardData struct {
 	NumerosParte      []NumeroParte         `json:"numeros_parte"`
 	CategoriasParo    []CategoriaParoOption `json:"categorias_paro"`
 	Supervisores      []string              `json:"supervisores"`
+	CurrentUser       *Usuario              `json:"-"`
 }
 
 // ParoDetalle representa un registro de paro técnico enriquecido con máquina y operador asignado.

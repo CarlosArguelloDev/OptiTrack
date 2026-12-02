@@ -3,6 +3,7 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"optitrack/db"
 
@@ -149,7 +150,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	username TEXT NOT NULL UNIQUE,
 	nombre TEXT NOT NULL,
-	rol TEXT NOT NULL CHECK (rol IN ('mantenimiento', 'lider')),
+	rol TEXT NOT NULL CHECK (rol IN ('mantenimiento', 'lider', 'jefe_produccion', 'admin')),
 	password_hash TEXT NOT NULL,
 	activo INTEGER NOT NULL DEFAULT 1,
 	created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -173,7 +174,7 @@ CREATE TABLE IF NOT EXISTS paros_maquina (
 	operador_num_empleado TEXT NOT NULL DEFAULT '',
 	estado TEXT NOT NULL DEFAULT 'reportado' CHECK (estado IN ('reportado', 'en_atencion', 'resuelto')),
 	categoria_paro TEXT NOT NULL DEFAULT '',
-	porcentaje_funcionamiento INTEGER NOT NULL DEFAULT 100 CHECK (porcentaje_funcionamiento IN (25, 50, 75, 100)),
+	porcentaje_funcionamiento INTEGER NOT NULL DEFAULT 0 CHECK (porcentaje_funcionamiento IN (0, 25, 50, 75, 100)),
 	hora_inicio TEXT NOT NULL,
 	hora_atencion TEXT NOT NULL DEFAULT '',
 	atendido_por TEXT NOT NULL DEFAULT '',
@@ -191,6 +192,82 @@ CREATE INDEX IF NOT EXISTS idx_paros_maquina_maq_estado ON paros_maquina(maquina
 
 	if _, err := conn.Exec(authAndParosDDL); err != nil {
 		return fmt.Errorf("aplicando migración usuarios/sesiones/paros_maquina: %w", err)
+	}
+
+	if err := ensureUsuariosRolesAndParosPct(conn); err != nil {
+		return err
+	}
+	return nil
+}
+
+func ensureUsuariosRolesAndParosPct(conn *sql.DB) error {
+	var usersDDL string
+	if err := conn.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='usuarios';`).Scan(&usersDDL); err == nil {
+		if !strings.Contains(usersDDL, "'admin'") {
+			const script = `
+PRAGMA foreign_keys = OFF;
+BEGIN TRANSACTION;
+CREATE TABLE usuarios_new (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	username TEXT NOT NULL UNIQUE,
+	nombre TEXT NOT NULL,
+	rol TEXT NOT NULL CHECK (rol IN ('mantenimiento', 'lider', 'jefe_produccion', 'admin')),
+	password_hash TEXT NOT NULL,
+	activo INTEGER NOT NULL DEFAULT 1,
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+INSERT INTO usuarios_new (id, username, nombre, rol, password_hash, activo, created_at)
+SELECT id, username, nombre, rol, password_hash, activo, created_at FROM usuarios;
+DROP TABLE usuarios;
+ALTER TABLE usuarios_new RENAME TO usuarios;
+COMMIT;
+PRAGMA foreign_keys = ON;`
+			if _, err := conn.Exec(script); err != nil {
+				return fmt.Errorf("migrando CHECK de usuarios: %w", err)
+			}
+		}
+	}
+
+	var parosDDL string
+	if err := conn.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='paros_maquina';`).Scan(&parosDDL); err == nil {
+		if !strings.Contains(parosDDL, "(0, 25") {
+			const script = `
+PRAGMA foreign_keys = OFF;
+BEGIN TRANSACTION;
+CREATE TABLE paros_maquina_new (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	fecha TEXT NOT NULL,
+	turno TEXT NOT NULL CHECK (turno IN ('1er', '2do', '3er')),
+	maquina_id INTEGER NOT NULL,
+	asignacion_id INTEGER,
+	operador_nombre TEXT NOT NULL DEFAULT '',
+	operador_num_empleado TEXT NOT NULL DEFAULT '',
+	estado TEXT NOT NULL DEFAULT 'reportado' CHECK (estado IN ('reportado', 'en_atencion', 'resuelto')),
+	categoria_paro TEXT NOT NULL DEFAULT '',
+	porcentaje_funcionamiento INTEGER NOT NULL DEFAULT 0 CHECK (porcentaje_funcionamiento IN (0, 25, 50, 75, 100)),
+	hora_inicio TEXT NOT NULL,
+	hora_atencion TEXT NOT NULL DEFAULT '',
+	atendido_por TEXT NOT NULL DEFAULT '',
+	atendido_por_rol TEXT NOT NULL DEFAULT '',
+	remediacion TEXT NOT NULL DEFAULT '',
+	hora_fin TEXT NOT NULL DEFAULT '',
+	minutos INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL DEFAULT (datetime('now')),
+	FOREIGN KEY (maquina_id) REFERENCES maquinas(id) ON DELETE CASCADE,
+	FOREIGN KEY (asignacion_id) REFERENCES asignaciones_turno(id) ON DELETE SET NULL
+);
+INSERT INTO paros_maquina_new (id, fecha, turno, maquina_id, asignacion_id, operador_nombre, operador_num_empleado, estado, categoria_paro, porcentaje_funcionamiento, hora_inicio, hora_atencion, atendido_por, atendido_por_rol, remediacion, hora_fin, minutos, created_at)
+SELECT id, fecha, turno, maquina_id, asignacion_id, operador_nombre, operador_num_empleado, estado, categoria_paro, porcentaje_funcionamiento, hora_inicio, hora_atencion, atendido_por, atendido_por_rol, remediacion, hora_fin, minutos, created_at FROM paros_maquina;
+DROP TABLE paros_maquina;
+ALTER TABLE paros_maquina_new RENAME TO paros_maquina;
+CREATE INDEX IF NOT EXISTS idx_paros_maquina_fecha_turno ON paros_maquina(fecha, turno);
+CREATE INDEX IF NOT EXISTS idx_paros_maquina_maq_estado ON paros_maquina(maquina_id, estado);
+COMMIT;
+PRAGMA foreign_keys = ON;`
+			if _, err := conn.Exec(script); err != nil {
+				return fmt.Errorf("migrando CHECK de paros_maquina: %w", err)
+			}
+		}
 	}
 	return nil
 }

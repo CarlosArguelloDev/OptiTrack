@@ -17,20 +17,14 @@
             <p class="text-[11px] text-slate-500 leading-none mt-0.5">Tiempo Muerto por Máquina</p>
           </div>
         </a>
-        {{if and .CurrentUser (eq .CurrentUser.Rol "lider")}}
-        <div class="hidden md:flex">{{template "nav.html" "paros"}}</div>
-        {{end}}
+        <div class="hidden md:flex">{{template "nav.html" (navCtx "paros" .CurrentUser)}}</div>
         <div class="flex items-center gap-2 shrink-0">
           {{if .CurrentUser}}
           <span class="hidden sm:inline rounded-full bg-[#EBF3FA] px-2.5 py-1 text-[11px] font-bold text-[#005596]">{{.CurrentUser.Nombre}}</span>
           {{end}}
           <a href="/paros/qrs"
-             class="btn-press hidden sm:inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-[#005596] hover:text-[#005596]">
+             class="btn-press inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-[#005596] hover:text-[#005596]">
             Imprimir QRs
-          </a>
-          <a href="/escaner"
-             class="btn-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#005596] px-4 text-xs font-semibold text-white hover:bg-[#00447A] shadow-xs">
-            <span>Escanear QR</span>
           </a>
           <a href="/logout" class="btn-press h-9 inline-flex items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:text-[#E31E24]">Salir</a>
         </div>
@@ -102,10 +96,6 @@
       </div>
     </main>
   </div>
-  {{if and .CurrentUser (eq .CurrentUser.Rol "lider")}}
-    {{template "mobile_nav.html" "paros"}}
-  {{else}}
-    {{template "mobile_nav_mantto.html" "paros"}}
-  {{end}}
+  {{template "mobile_nav.html" (navCtx "paros" .CurrentUser)}}
 </body>
 </html>

@@ -17,7 +17,7 @@
             <p class="text-[11px] text-slate-500 leading-none mt-0.5">Pase de Lista · Team Leader</p>
           </div>
         </a>
-        <div class="hidden md:flex">{{template "nav.html" "pase_lista"}}</div>
+        <div class="hidden md:flex">{{template "nav.html" (navCtx "pase_lista" .CurrentUser)}}</div>
         <button type="button"
                 hx-post="/asignaciones/copiar"
                 hx-include="#filtros-pase"
@@ -231,6 +231,6 @@
     }
     document.addEventListener('DOMContentLoaded', updatePaseBadge);
   </script>
-  {{template "mobile_nav.html" "pase_lista"}}
+  {{template "mobile_nav.html" (navCtx "pase_lista" .CurrentUser)}}
 </body>
 </html>

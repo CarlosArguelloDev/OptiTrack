@@ -25,9 +25,7 @@
             <p class="text-[11px] text-slate-500 leading-none mt-0.5">Imprimir y pegar en cada equipo</p>
           </div>
         </a>
-        {{if and .CurrentUser (eq .CurrentUser.Rol "lider")}}
-        <div class="hidden md:flex">{{template "nav.html" "paros"}}</div>
-        {{end}}
+        <div class="hidden md:flex">{{template "nav.html" (navCtx "paros" .CurrentUser)}}</div>
         <button type="button" onclick="window.print()"
                 class="btn-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#005596] px-4 text-xs font-semibold text-white hover:bg-[#00447A] cursor-pointer">
           Imprimir etiquetas QR
@@ -37,8 +35,7 @@
 
     <main class="flex-1 mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
       <div class="no-print flex items-center justify-between">
-        <p class="text-xs text-slate-500">Cada código QR apunta a <span class="font-mono font-semibold text-slate-700">https://192.168.0.159:8443/paros/maquina/&lt;id&gt;</span>.</p>
-        <a href="/escaner" class="text-xs font-semibold text-[#005596] hover:underline">Probar en Escáner QR →</a>
+        <p class="text-xs text-slate-500">Cada código QR apunta a <span class="font-mono font-semibold text-slate-700">https://192.168.16.57:8443/paros/maquina/&lt;id&gt;</span>.</p>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -60,7 +57,7 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.QRCode) return;
-      const baseUrl = 'https://192.168.0.159:8443';
+      const baseUrl = 'https://192.168.16.57:8443';
       const ids = [{{range .Maquinas}}{{.ID}},{{end}}];
       ids.forEach(id => {
         const el = document.getElementById('qr-box-' + id);
@@ -77,11 +74,7 @@
     });
   </script>
   <div class="no-print">
-    {{if and .CurrentUser (eq .CurrentUser.Rol "lider")}}
-      {{template "mobile_nav.html" "paros"}}
-    {{else if .CurrentUser}}
-      {{template "mobile_nav_mantto.html" "paros"}}
-    {{end}}
+    {{template "mobile_nav.html" (navCtx "paros" .CurrentUser)}}
   </div>
 </body>
 </html>

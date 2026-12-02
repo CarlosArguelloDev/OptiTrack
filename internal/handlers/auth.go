@@ -46,22 +46,20 @@ func NewAuthHandler(repo *repository.Repository, tmpl *template.Template) *AuthH
 	return &AuthHandler{repo: repo, tmpl: tmpl}
 }
 
-// EnsureDefaultUsers siembra las cuentas iniciales (lider y mantto) solo si la tabla usuarios está vacía.
+// EnsureDefaultUsers siembra las 4 cuentas iniciales si no existen aún en la base de datos.
 func (h *AuthHandler) EnsureDefaultUsers(ctx context.Context) error {
-	n, err := h.repo.CountUsuarios(ctx)
-	if err != nil {
-		return err
-	}
-	if n > 0 {
-		return nil
-	}
 	defaults := []struct {
 		username, nombre, rol, pass string
 	}{
-		{"lider", "Líder de Producción", "lider", "optibelt"},
+		{"admin", "Administrador", "admin", "optibelt"},
+		{"jefe", "Jefe de Producción", "jefe_produccion", "optibelt"},
+		{"lider", "Team Leader", "lider", "optibelt"},
 		{"mantto", "Técnico Mantenimiento", "mantenimiento", "optibelt"},
 	}
 	for _, d := range defaults {
+		if _, err := h.repo.GetUsuarioByUsername(ctx, d.username); err == nil {
+			continue
+		}
 		hash, err := bcrypt.GenerateFromPassword([]byte(d.pass), bcrypt.DefaultCost)
 		if err != nil {
 			return err
@@ -107,8 +105,12 @@ func (h *AuthHandler) RequireRoles(roles ...string) func(http.Handler) http.Hand
 				return
 			}
 			if _, ok := allowed[u.Rol]; !ok {
-				if u.Rol == "mantenimiento" {
+				switch u.Rol {
+				case "mantenimiento":
 					http.Redirect(w, r, "/paros", http.StatusSeeOther)
+					return
+				case "lider":
+					http.Redirect(w, r, "/pase-lista", http.StatusSeeOther)
 					return
 				}
 				http.Error(w, "No tienes permiso para acceder a esta sección.", http.StatusForbidden)
@@ -124,10 +126,14 @@ func safeNextURL(raw string, rol string) string {
 	if strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") {
 		return raw
 	}
-	if rol == "mantenimiento" {
+	switch rol {
+	case "mantenimiento":
 		return "/paros"
+	case "lider":
+		return "/pase-lista"
+	default:
+		return "/"
 	}
-	return "/"
 }
 
 // ServeLogin muestra la pantalla de inicio de sesión.
@@ -250,7 +256,7 @@ func (h *AuthHandler) CreateUsuario(w http.ResponseWriter, r *http.Request) {
 	rol := strings.TrimSpace(r.FormValue("rol"))
 	password := r.FormValue("password")
 
-	if username == "" || nombre == "" || len(password) < 4 || (rol != "mantenimiento" && rol != "lider") {
+	if username == "" || nombre == "" || len(password) < 4 || (rol != "mantenimiento" && rol != "lider" && rol != "jefe_produccion" && rol != "admin") {
 		h.renderUsuarios(w, r, "", "Completa usuario, nombre, rol válido y contraseña (mínimo 4 caracteres).")
 		return
 	}

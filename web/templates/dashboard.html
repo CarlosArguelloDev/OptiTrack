@@ -19,7 +19,7 @@
         </a>
 
         <div class="hidden md:flex justify-center">
-          {{template "nav.html" "dashboard"}}
+          {{template "nav.html" (navCtx "dashboard" .CurrentUser)}}
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
@@ -70,6 +70,6 @@
       </div>
     </main>
   </div>
-  {{template "mobile_nav.html" "dashboard"}}
+  {{template "mobile_nav.html" (navCtx "dashboard" .CurrentUser)}}
 </body>
 </html>
