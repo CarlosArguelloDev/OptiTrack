@@ -36,18 +36,9 @@
     </header>
 
     <main class="flex-1 mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
-      <div class="no-print card-surface p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p class="text-xs text-slate-600">
-          Por defecto los QR usan código permanente <strong>sin IP</strong> (<span class="font-mono">OPTITRACK:PARO:MAQ:&lt;id&gt;</span>) para que nunca caduquen si cambia la IP del servidor. Escanéalos desde <strong>/escaner</strong>.
-        </p>
-        <div class="flex items-center gap-2 shrink-0">
-          <select id="qr-mode-select" onchange="renderAllQRs()"
-                  class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700">
-            <option value="code" selected>Código permanente sin IP (Recomendado)</option>
-            <option value="url">URL con dominio/IP actual</option>
-          </select>
-          <a href="/escaner" class="text-xs font-semibold text-[#005596] hover:underline whitespace-nowrap">Probar en Escáner →</a>
-        </div>
+      <div class="no-print flex items-center justify-between">
+        <p class="text-xs text-slate-500">Cada código QR apunta a <span class="font-mono font-semibold text-slate-700">https://192.168.0.159:8443/paros/maquina/&lt;id&gt;</span>.</p>
+        <a href="/escaner" class="text-xs font-semibold text-[#005596] hover:underline">Probar en Escáner QR →</a>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -58,7 +49,7 @@
           <div>
             <div class="text-sm font-bold text-slate-900">{{.Nombre}}</div>
             <div class="text-[11px] font-semibold {{if eq .Proceso "Vulcanized"}}text-orange-600{{else}}text-[#005596]{{end}}">{{.Proceso}}</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">OPTITRACK:PARO:MAQ:{{.ID}}</div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">MAQ-{{.ID}}</div>
           </div>
         </div>
         {{end}}
@@ -67,23 +58,15 @@
   </div>
 
   <script>
-    const QR_MAQ_IDS = [{{range .Maquinas}}{{.ID}},{{end}}];
-
-    function renderAllQRs() {
+    document.addEventListener('DOMContentLoaded', () => {
       if (!window.QRCode) return;
-      const modeEl = document.getElementById('qr-mode-select');
-      const mode = modeEl ? modeEl.value : 'code';
-      const origin = window.location.origin;
-
-      QR_MAQ_IDS.forEach(id => {
+      const baseUrl = 'https://192.168.0.159:8443';
+      const ids = [{{range .Maquinas}}{{.ID}},{{end}}];
+      ids.forEach(id => {
         const el = document.getElementById('qr-box-' + id);
         if (!el) return;
-        el.innerHTML = '';
-        const payload = mode === 'url'
-          ? origin + '/paros/maquina/' + id
-          : 'OPTITRACK:PARO:MAQ:' + id;
         new QRCode(el, {
-          text: payload,
+          text: baseUrl + '/paros/maquina/' + id,
           width: 128,
           height: 128,
           colorDark: '#0F172A',
@@ -91,9 +74,7 @@
           correctLevel: QRCode.CorrectLevel.M
         });
       });
-    }
-
-    document.addEventListener('DOMContentLoaded', renderAllQRs);
+    });
   </script>
   <div class="no-print">
     {{if and .CurrentUser (eq .CurrentUser.Rol "lider")}}
