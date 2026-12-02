@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,7 +15,7 @@ import (
 	"optitrack/internal/repository"
 )
 
-// ParosHandler atiende el módulo de Paros Técnicos, Escáner QR y etiquetas QR por máquina.
+// ParosHandler atiende el módulo de Paros Técnicos (flujo Andon de 3 etapas), Escáner QR y etiquetas QR.
 type ParosHandler struct {
 	repo *repository.Repository
 	tmpl *template.Template
@@ -26,38 +27,38 @@ func NewParosHandler(repo *repository.Repository, tmpl *template.Template) *Paro
 }
 
 type parosViewData struct {
-	Fecha                 string
-	Turno                 string
-	FiltroQuery           string
-	FiltroMaquinaID       int64
-	Paros                 []models.ParoDetalle
-	Maquinas              []models.Maquina
-	TotalParos            int
-	TotalMinutos          int
-	MinutosJustificados   int
-	MinutosNoJustificados int
-	MaquinasAfectadas     int
-	MensajeFlash          string
+	Fecha             string
+	Turno             string
+	FiltroQuery       string
+	FiltroMaquinaID   int64
+	Paros             []models.ParoMaquina
+	Maquinas          []models.Maquina
+	TotalActivos      int
+	TotalParos        int
+	TotalMinutos      int
+	MaquinasAfectadas int
+	MensajeFlash      string
+	CurrentUser       *models.Usuario
 }
 
 type paroMaquinaViewData struct {
 	Fecha          string
 	Turno          string
 	Maquina        models.Maquina
+	ParoActivo     *models.ParoMaquina
 	Asignaciones   []models.AsignacionDetalle
-	Operadores     []models.Operador
-	Bloques        []string
-	BloqueActual   string
 	CategoriasParo []models.CategoriaParoOption
-	Paros          []models.ParoDetalle
-	TotalMinutos   int
+	Historial      []models.ParoMaquina
 	MensajeFlash   string
+	ErrorMsg       string
+	CurrentUser    *models.Usuario
 }
 
 type escanerViewData struct {
-	Maquinas []models.Maquina
-	Fecha    string
-	Turno    string
+	Maquinas    []models.Maquina
+	Fecha       string
+	Turno       string
+	CurrentUser *models.Usuario
 }
 
 func turnoActual(now time.Time) string {
@@ -86,6 +87,10 @@ func bloqueActual(now time.Time, turno string) string {
 	return bloques[0]
 }
 
+func isValidPct(pct int) bool {
+	return pct == 25 || pct == 50 || pct == 75 || pct == 100
+}
+
 func (h *ParosHandler) parseFechaTurno(r *http.Request) (string, string) {
 	now := time.Now()
 	fecha := strings.TrimSpace(r.FormValue("fecha"))
@@ -105,8 +110,8 @@ func (h *ParosHandler) parseFechaTurno(r *http.Request) (string, string) {
 	return fecha, turno
 }
 
-func (h *ParosHandler) buildParosViewData(ctx context.Context, fecha, turno, q string, maquinaID int64, flash string) (parosViewData, error) {
-	paros, err := h.repo.ListParosDetallados(ctx, fecha, turno, maquinaID)
+func (h *ParosHandler) buildParosViewData(ctx context.Context, user *models.Usuario, fecha, turno, q string, maquinaID int64, flash string) (parosViewData, error) {
+	paros, err := h.repo.ListParosMaquina(ctx, fecha, turno, maquinaID)
 	if err != nil {
 		return parosViewData{}, err
 	}
@@ -116,22 +121,20 @@ func (h *ParosHandler) buildParosViewData(ctx context.Context, fecha, turno, q s
 	}
 
 	ql := strings.ToLower(strings.TrimSpace(q))
-	filtered := make([]models.ParoDetalle, 0, len(paros))
+	filtered := make([]models.ParoMaquina, 0, len(paros))
 	maqSet := make(map[int64]struct{})
-	var totMin, justMin, noJustMin int
+	var totMin, totActivos int
 	for _, p := range paros {
 		if ql != "" {
-			haystack := strings.ToLower(p.MaquinaNombre + " " + p.OperadorNombre + " " + p.OperadorNumEmpleado + " " + p.CategoriaParo + " " + p.Comentarios)
+			haystack := strings.ToLower(p.MaquinaNombre + " " + p.OperadorNombre + " " + p.OperadorNumEmpleado + " " + p.CategoriaParo + " " + p.AtendidoPor + " " + p.Remediacion + " " + p.Estado)
 			if !strings.Contains(haystack, ql) {
 				continue
 			}
 		}
 		filtered = append(filtered, p)
 		totMin += p.Minutos
-		if p.EsJustificado {
-			justMin += p.Minutos
-		} else {
-			noJustMin += p.Minutos
+		if p.Estado != "resuelto" {
+			totActivos++
 		}
 		if p.MaquinaID > 0 {
 			maqSet[p.MaquinaID] = struct{}{}
@@ -139,70 +142,58 @@ func (h *ParosHandler) buildParosViewData(ctx context.Context, fecha, turno, q s
 	}
 
 	return parosViewData{
-		Fecha:                 fecha,
-		Turno:                 turno,
-		FiltroQuery:           q,
-		FiltroMaquinaID:       maquinaID,
-		Paros:                 filtered,
-		Maquinas:              maquinas,
-		TotalParos:            len(filtered),
-		TotalMinutos:          totMin,
-		MinutosJustificados:   justMin,
-		MinutosNoJustificados: noJustMin,
-		MaquinasAfectadas:     len(maqSet),
-		MensajeFlash:          flash,
+		Fecha:             fecha,
+		Turno:             turno,
+		FiltroQuery:       q,
+		FiltroMaquinaID:   maquinaID,
+		Paros:             filtered,
+		Maquinas:          maquinas,
+		TotalActivos:      totActivos,
+		TotalParos:        len(filtered),
+		TotalMinutos:      totMin,
+		MaquinasAfectadas: len(maqSet),
+		MensajeFlash:      flash,
+		CurrentUser:       user,
 	}, nil
 }
 
-func (h *ParosHandler) buildParoMaquinaData(ctx context.Context, fecha, turno string, maquinaID int64, flash string) (paroMaquinaViewData, error) {
-	maq, err := h.repo.GetMaquinaPorID(ctx, maquinaID)
-	if err != nil {
-		return paroMaquinaViewData{}, err
-	}
+func (h *ParosHandler) buildParoMaquinaViewData(ctx context.Context, user *models.Usuario, fecha, turno string, maq models.Maquina, paro *models.ParoMaquina, flash, errMsg string) (paroMaquinaViewData, error) {
 	asigs, err := h.repo.GetAsignacionesConDetalles(ctx, fecha, turno)
 	if err != nil {
 		return paroMaquinaViewData{}, err
 	}
 	var asignadas []models.AsignacionDetalle
 	for _, a := range asigs {
-		if a.MaquinaID == maquinaID {
+		if a.MaquinaID == maq.ID {
 			asignadas = append(asignadas, a)
 		}
 	}
-	operadores, err := h.repo.ListOperadores(ctx)
+	historial, err := h.repo.ListParosMaquina(ctx, fecha, turno, maq.ID)
 	if err != nil {
 		return paroMaquinaViewData{}, err
-	}
-	paros, err := h.repo.ListParosDetallados(ctx, fecha, turno, maquinaID)
-	if err != nil {
-		return paroMaquinaViewData{}, err
-	}
-	totMin := 0
-	for _, p := range paros {
-		totMin += p.Minutos
 	}
 	return paroMaquinaViewData{
 		Fecha:          fecha,
 		Turno:          turno,
 		Maquina:        maq,
+		ParoActivo:     paro,
 		Asignaciones:   asignadas,
-		Operadores:     operadores,
-		Bloques:        kpi.BloquesTurno(turno, "60m"),
-		BloqueActual:   bloqueActual(time.Now(), turno),
 		CategoriasParo: kpi.CategoriasParo,
-		Paros:          paros,
-		TotalMinutos:   totMin,
+		Historial:      historial,
 		MensajeFlash:   flash,
+		ErrorMsg:       errMsg,
+		CurrentUser:    user,
 	}, nil
 }
 
-// ServeParos renderiza el listado y resumen de paros técnicos del turno.
+// ServeParos renderiza el tablero de paros técnicos (solo Mantenimiento o Líder).
 func (h *ParosHandler) ServeParos(w http.ResponseWriter, r *http.Request) {
 	fecha, turno := h.parseFechaTurno(r)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	maqID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("maquina_id")), 10, 64)
+	user := CurrentUser(r)
 
-	data, err := h.buildParosViewData(r.Context(), fecha, turno, q, maqID, "")
+	data, err := h.buildParosViewData(r.Context(), user, fecha, turno, q, maqID, "")
 	if err != nil {
 		http.Error(w, "Error cargando paros técnicos: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -219,17 +210,88 @@ func (h *ParosHandler) ServeParos(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ServeParoMaquina muestra la pantalla móvil de registro de paro para una máquina escaneada por QR.
+// ServeParoMaquina ejecuta el flujo Andon de 3 etapas al escanear el QR de una máquina:
+// - Operador (sin login): abre paro automático ('reportado') con hora actual si no existe uno activo.
+// - Mantenimiento / Líder: NO abre paro si está operando; si está 'reportado', pasa automáticamente a 'en_atencion'.
 func (h *ParosHandler) ServeParoMaquina(w http.ResponseWriter, r *http.Request) {
 	maqID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || maqID <= 0 {
 		http.Error(w, "ID de máquina inválido", http.StatusBadRequest)
 		return
 	}
-	fecha, turno := h.parseFechaTurno(r)
-	data, err := h.buildParoMaquinaData(r.Context(), fecha, turno, maqID, "")
+	maq, err := h.repo.GetMaquinaPorID(r.Context(), maqID)
 	if err != nil {
 		http.Error(w, "Máquina no encontrada: "+err.Error(), http.StatusNotFound)
+		return
+	}
+
+	fecha, turno := h.parseFechaTurno(r)
+	user := CurrentUser(r)
+	now := time.Now()
+	nowStr := now.Format("2006-01-02 15:04:05")
+
+	paro, err := h.repo.GetParoActivoPorMaquina(r.Context(), maqID)
+	if err != nil {
+		http.Error(w, "Error consultando estado de máquina: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	flash := ""
+	if user == nil {
+		// Operador: si la máquina no está en paro activo, entra en paro automáticamente.
+		if paro == nil {
+			var asigID int64
+			var opNombre, opNum string
+			if asigs, err := h.repo.GetAsignacionesConDetalles(r.Context(), fecha, turno); err == nil {
+				for _, a := range asigs {
+					if a.MaquinaID == maqID {
+						asigID = a.ID
+						opNombre = a.OperadorNombre
+						opNum = a.OperadorNumero
+						break
+					}
+				}
+			}
+			newParo := models.ParoMaquina{
+				Fecha:                    fecha,
+				Turno:                    turno,
+				MaquinaID:                maqID,
+				AsignacionID:             asigID,
+				OperadorNombre:           opNombre,
+				OperadorNumEmpleado:      opNum,
+				Estado:                   "reportado",
+				PorcentajeFuncionamiento: 100,
+				HoraInicio:               nowStr,
+			}
+			newID, err := h.repo.CreateParoMaquina(r.Context(), newParo)
+			if err != nil {
+				http.Error(w, "Error registrando paro automático: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+			loaded, err := h.repo.GetParoMaquinaPorID(r.Context(), newID)
+			if err == nil {
+				paro = &loaded
+			}
+			flash = "Paro iniciado automáticamente a las " + now.Format("15:04:05") + "."
+		}
+	} else {
+		// Mantenimiento o Líder: si está en 'reportado', registrar inicio de atención automáticamente.
+		if paro != nil && paro.Estado == "reportado" {
+			if err := h.repo.IniciarAtencionParo(r.Context(), paro.ID, nowStr, user.Nombre, user.Rol); err != nil {
+				http.Error(w, "Error iniciando atención: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+			loaded, err := h.repo.GetParoMaquinaPorID(r.Context(), paro.ID)
+			if err == nil {
+				paro = &loaded
+			}
+			flash = "Atención iniciada por " + user.Nombre + " a las " + now.Format("15:04:05") + "."
+		}
+	}
+
+	data, err := h.buildParoMaquinaViewData(r.Context(), user, fecha, turno, maq, paro, flash, "")
+	if err != nil {
+		http.Error(w, "Error cargando vista de máquina: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -238,93 +300,145 @@ func (h *ParosHandler) ServeParoMaquina(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-// RegistrarParo registra un paro técnico desde el flujo QR/móvil y actualiza la lista correspondiente.
-func (h *ParosHandler) RegistrarParo(w http.ResponseWriter, r *http.Request) {
+// ActualizarParoOperador guarda el tipo de paro y % de funcionamiento (25/50/75/100) en un paro activo.
+func (h *ParosHandler) ActualizarParoOperador(w http.ResponseWriter, r *http.Request) {
+	paroID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || paroID <= 0 {
+		http.Error(w, "ID de paro inválido", http.StatusBadRequest)
+		return
+	}
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Formulario inválido", http.StatusBadRequest)
 		return
 	}
-	fecha, turno := h.parseFechaTurno(r)
-	maqID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("maquina_id")), 10, 64)
-	asigID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("asignacion_id")), 10, 64)
-	opID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("operador_id")), 10, 64)
-	bloque := strings.TrimSpace(r.FormValue("bloque_horario"))
+
+	paro, err := h.repo.GetParoMaquinaPorID(r.Context(), paroID)
+	if err != nil {
+		http.Error(w, "Paro no encontrado", http.StatusNotFound)
+		return
+	}
+	maq, err := h.repo.GetMaquinaPorID(r.Context(), paro.MaquinaID)
+	if err != nil {
+		http.Error(w, "Máquina no encontrada", http.StatusNotFound)
+		return
+	}
+
 	categoria := strings.TrimSpace(r.FormValue("categoria_paro"))
-	minutos, errMin := strconv.Atoi(strings.TrimSpace(r.FormValue("minutos")))
-	comentarios := strings.TrimSpace(r.FormValue("comentarios"))
+	pct, errPct := strconv.Atoi(strings.TrimSpace(r.FormValue("porcentaje_funcionamiento")))
+	user := CurrentUser(r)
 
-	if errMin != nil || minutos <= 0 || categoria == "" || bloque == "" {
-		http.Error(w, "Datos de paro inválidos (verifica bloque, categoría y minutos > 0)", http.StatusBadRequest)
+	if categoria == "" || errPct != nil || !isValidPct(pct) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusBadRequest)
+		data, _ := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, &paro, "", "Selecciona el tipo de paro y un % válido (25, 50, 75 o 100).")
+		_ = h.tmpl.ExecuteTemplate(w, "paro_maquina.html", data)
 		return
 	}
 
-	if asigID <= 0 {
-		if opID <= 0 || maqID <= 0 {
-			http.Error(w, "Selecciona el operador responsable de la máquina", http.StatusBadRequest)
-			return
-		}
-		var err error
-		asigID, err = h.repo.CreateAsignacion(r.Context(), models.AsignacionTurno{
-			Fecha:      fecha,
-			Turno:      turno,
-			Asistencia: "presente",
-			OperadorID: opID,
-			MaquinaID:  maqID,
-		})
-		if err != nil {
-			http.Error(w, "Error creando asignación para el paro: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}
-
-	paro := models.RegistroParo{
-		AsignacionID:  asigID,
-		BloqueHorario: bloque,
-		CategoriaParo: categoria,
-		EsJustificado: kpi.EsParoJustificado(categoria),
-		Minutos:       minutos,
-		Comentarios:   comentarios,
-	}
-	if err := h.repo.InsertRegistroParo(r.Context(), paro); err != nil {
-		http.Error(w, "Error guardando paro técnico: "+err.Error(), http.StatusInternalServerError)
+	if err := h.repo.UpdateParoOperador(r.Context(), paroID, categoria, pct); err != nil {
+		http.Error(w, "Error actualizando paro: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-
-	target := r.Header.Get("HX-Target")
+	updated, err := h.repo.GetParoMaquinaPorID(r.Context(), paroID)
+	if err == nil {
+		paro = updated
+	}
+	data, err := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, &paro, "Tipo de paro y % de funcionamiento guardados.", "")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if target == "maquina-paros-list" && maqID > 0 {
-		data, err := h.buildParoMaquinaData(r.Context(), fecha, turno, maqID, "Paro técnico registrado.")
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if err := h.tmpl.ExecuteTemplate(w, "paro_maquina_list.html", data); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	}
-	if target == "paros-list-container" {
-		data, err := h.buildParosViewData(r.Context(), fecha, turno, "", maqID, "Paro técnico registrado.")
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if err := h.tmpl.ExecuteTemplate(w, "paros_list.html", data); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	}
-	http.Redirect(w, r, fmt.Sprintf("/paros/maquina/%d?fecha=%s&turno=%s", maqID, fecha, turno), http.StatusSeeOther)
+	_ = h.tmpl.ExecuteTemplate(w, "paro_maquina.html", data)
 }
 
-// EliminarParo elimina un paro técnico y re-renderiza la lista HTMX correspondiente.
+// CerrarParo finaliza el paro técnico (solo Mantenimiento o Líder), guardando remediación, hora fin y minutos totales.
+func (h *ParosHandler) CerrarParo(w http.ResponseWriter, r *http.Request) {
+	paroID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || paroID <= 0 {
+		http.Error(w, "ID de paro inválido", http.StatusBadRequest)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+
+	paro, err := h.repo.GetParoMaquinaPorID(r.Context(), paroID)
+	if err != nil {
+		http.Error(w, "Paro no encontrado", http.StatusNotFound)
+		return
+	}
+	maq, err := h.repo.GetMaquinaPorID(r.Context(), paro.MaquinaID)
+	if err != nil {
+		http.Error(w, "Máquina no encontrada", http.StatusNotFound)
+		return
+	}
+
+	user := CurrentUser(r)
+	categoria := strings.TrimSpace(r.FormValue("categoria_paro"))
+	if categoria == "" {
+		categoria = paro.CategoriaParo
+	}
+	pctStr := strings.TrimSpace(r.FormValue("porcentaje_funcionamiento"))
+	pct, errPct := strconv.Atoi(pctStr)
+	if pctStr == "" {
+		pct = paro.PorcentajeFuncionamiento
+		errPct = nil
+	}
+	remediacion := strings.TrimSpace(r.FormValue("remediacion"))
+
+	if categoria == "" || errPct != nil || !isValidPct(pct) || remediacion == "" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusBadRequest)
+		data, _ := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, &paro, "", "Completa el tipo de paro, % de funcionamiento y la remediación antes de cerrar.")
+		_ = h.tmpl.ExecuteTemplate(w, "paro_maquina.html", data)
+		return
+	}
+
+	now := time.Now()
+	nowStr := now.Format("2006-01-02 15:04:05")
+	minutos := 1
+	if start, err := time.ParseInLocation("2006-01-02 15:04:05", paro.HoraInicio, time.Local); err == nil {
+		if m := int(math.Round(now.Sub(start).Minutes())); m > 1 {
+			minutos = m
+		}
+	}
+
+	if err := h.repo.CerrarParoMaquina(r.Context(), paroID, categoria, pct, remediacion, nowStr, minutos); err != nil {
+		http.Error(w, "Error cerrando paro: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Sincronizar con registros_paros para que el OEE del tablero refleje el tiempo muerto resuelto.
+	if paro.AsignacionID > 0 {
+		_ = h.repo.InsertRegistroParo(r.Context(), models.RegistroParo{
+			AsignacionID:  paro.AsignacionID,
+			BloqueHorario: bloqueActual(now, paro.Turno),
+			CategoriaParo: categoria,
+			EsJustificado: kpi.EsParoJustificado(categoria),
+			Minutos:       minutos,
+			Comentarios:   remediacion,
+		})
+	}
+
+	data, err := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, nil, fmt.Sprintf("Paro resuelto y cerrado (%d min).", minutos), "")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = h.tmpl.ExecuteTemplate(w, "paro_maquina.html", data)
+}
+
+// EliminarParo elimina un registro de paro técnico y re-renderiza la tabla (solo Mantenimiento o Líder).
 func (h *ParosHandler) EliminarParo(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		http.Error(w, "ID de paro inválido", http.StatusBadRequest)
 		return
 	}
-	if err := h.repo.DeleteRegistroParo(r.Context(), id); err != nil {
+	if err := h.repo.DeleteParoMaquina(r.Context(), id); err != nil {
 		http.Error(w, "Error eliminando paro: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -332,26 +446,14 @@ func (h *ParosHandler) EliminarParo(w http.ResponseWriter, r *http.Request) {
 	fecha, turno := h.parseFechaTurno(r)
 	maqID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("maquina_id")), 10, 64)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	target := r.Header.Get("HX-Target")
+	user := CurrentUser(r)
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if target == "maquina-paros-list" && maqID > 0 {
-		data, err := h.buildParoMaquinaData(r.Context(), fecha, turno, maqID, "Paro eliminado.")
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if err := h.tmpl.ExecuteTemplate(w, "paro_maquina_list.html", data); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	}
-
-	data, err := h.buildParosViewData(r.Context(), fecha, turno, q, maqID, "Paro eliminado.")
+	data, err := h.buildParosViewData(r.Context(), user, fecha, turno, q, maqID, "Paro eliminado.")
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := h.tmpl.ExecuteTemplate(w, "paros_list.html", data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -367,9 +469,10 @@ func (h *ParosHandler) ServeEscaner(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := h.tmpl.ExecuteTemplate(w, "escaner.html", escanerViewData{
-		Maquinas: maquinas,
-		Fecha:    fecha,
-		Turno:    turno,
+		Maquinas:    maquinas,
+		Fecha:       fecha,
+		Turno:       turno,
+		CurrentUser: CurrentUser(r),
 	}); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -384,8 +487,9 @@ func (h *ParosHandler) ServeMaquinasQRs(w http.ResponseWriter, r *http.Request) 
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := h.tmpl.ExecuteTemplate(w, "paros_qrs.html", struct {
-		Maquinas []models.Maquina
-	}{Maquinas: maquinas}); err != nil {
+		Maquinas    []models.Maquina
+		CurrentUser *models.Usuario
+	}{Maquinas: maquinas, CurrentUser: CurrentUser(r)}); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

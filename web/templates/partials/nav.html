@@ -50,6 +50,14 @@
     </svg>
     <span>Partes / Brands</span>
   </a>
+  <a href="/usuarios"
+     class="btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors {{if eq . "usuarios"}}bg-[#005596] text-white shadow-xs{{else}}text-slate-600 hover:text-slate-900 hover:bg-white/70{{end}}">
+    <span>Usuarios</span>
+  </a>
+  <a href="/logout"
+     class="btn-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-slate-500 hover:text-[#E31E24] hover:bg-white/70 transition-colors">
+    <span>Salir</span>
+  </a>
 </nav>
 {{end}}
 
@@ -120,7 +128,69 @@
       <a href="/paros/qrs" class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-slate-700">
         <span>Imprimir QRs</span>
       </a>
+      <a href="/usuarios" class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 {{if eq . "usuarios"}}bg-[#EBF3FA] text-[#005596] border-[#005596]/30{{else}}text-slate-700{{end}}">
+        <span>Usuarios</span>
+      </a>
+      <a href="/logout" class="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/50 p-3 text-[#E31E24]">
+        <span>Cerrar Sesión</span>
+      </a>
     </div>
   </div>
 </div>
+{{end}}
+
+{{define "mobile_nav_mantto.html"}}
+<nav aria-label="Navegación móvil Mantenimiento"
+     class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]">
+  <div class="grid grid-cols-3 items-end h-16 px-4 text-[10px] font-semibold">
+    <a href="/paros" class="flex flex-col items-center justify-center gap-0.5 py-1.5 {{if eq . "paros"}}text-[#005596]{{else}}text-slate-500{{end}}">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span>Paros</span>
+    </a>
+    <div class="flex flex-col items-center justify-end pb-1">
+      <a href="/escaner" aria-label="Escáner QR"
+         class="btn-press -mt-6 flex h-14 w-14 items-center justify-center rounded-full {{if eq . "escaner"}}bg-[#E31E24]{{else}}bg-[#005596]{{end}} text-white shadow-lg ring-4 ring-white">
+        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h5v5H4V4zm11 0h5v5h-5V4zM4 15h5v5H4v-5zm11 4h2m3-4h-5v5h5v-2" />
+        </svg>
+      </a>
+      <span class="mt-0.5 text-[10px] font-bold {{if eq . "escaner"}}text-[#E31E24]{{else}}text-[#005596]{{end}}">QR</span>
+    </div>
+    <a href="/logout" class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-slate-500 hover:text-[#E31E24]">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+      </svg>
+      <span>Salir</span>
+    </a>
+  </div>
+</nav>
+{{end}}
+
+{{define "mobile_nav_operador.html"}}
+<nav aria-label="Navegación móvil Operador"
+     class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]">
+  <div class="grid grid-cols-3 items-end h-16 px-4 text-[10px] font-semibold">
+    <div class="flex flex-col items-center justify-center py-1.5 text-slate-400">
+      <span>Modo</span>
+      <span class="font-bold text-slate-600">Operador</span>
+    </div>
+    <div class="flex flex-col items-center justify-end pb-1">
+      <a href="/escaner" aria-label="Escáner QR"
+         class="btn-press -mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#005596] text-white shadow-lg ring-4 ring-white">
+        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h5v5H4V4zm11 0h5v5h-5V4zM4 15h5v5H4v-5zm11 4h2m3-4h-5v5h5v-2" />
+        </svg>
+      </a>
+      <span class="mt-0.5 text-[10px] font-bold text-[#005596]">QR</span>
+    </div>
+    <a href="/login" class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-slate-600">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+      </svg>
+      <span>Acceso</span>
+    </a>
+  </div>
+</nav>
 {{end}}

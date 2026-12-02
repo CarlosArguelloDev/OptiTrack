@@ -277,3 +277,38 @@ type ParoDetalle struct {
 	Comentarios         string `json:"comentarios"`
 	CreatedAt           string `json:"created_at"`
 }
+
+// Usuario representa una cuenta autenticada (Mantenimiento o Líder).
+type Usuario struct {
+	ID           int64  `json:"id"`
+	Username     string `json:"username"`
+	Nombre       string `json:"nombre"`
+	Rol          string `json:"rol"` // "mantenimiento" o "lider"
+	PasswordHash string `json:"-"`
+	Activo       bool   `json:"activo"`
+	CreatedAt    string `json:"created_at"`
+}
+
+// ParoMaquina representa el ciclo de vida de 3 etapas de un paro técnico QR (reportado -> en_atencion -> resuelto).
+type ParoMaquina struct {
+	ID                       int64  `json:"id"`
+	Fecha                    string `json:"fecha"`
+	Turno                    string `json:"turno"`
+	MaquinaID                int64  `json:"maquina_id"`
+	MaquinaNombre            string `json:"maquina_nombre"`
+	MaquinaProceso           string `json:"maquina_proceso"`
+	AsignacionID             int64  `json:"asignacion_id"`
+	OperadorNombre           string `json:"operador_nombre"`
+	OperadorNumEmpleado      string `json:"operador_num_empleado"`
+	Estado                   string `json:"estado"` // "reportado", "en_atencion", "resuelto"
+	CategoriaParo            string `json:"categoria_paro"`
+	PorcentajeFuncionamiento int    `json:"porcentaje_funcionamiento"` // 25, 50, 75, 100
+	HoraInicio               string `json:"hora_inicio"`
+	HoraAtencion             string `json:"hora_atencion"`
+	AtendidoPor              string `json:"atendido_por"`
+	AtendidoPorRol           string `json:"atendido_por_rol"`
+	Remediacion              string `json:"remediacion"`
+	HoraFin                  string `json:"hora_fin"`
+	Minutos                  int    `json:"minutos"`
+	CreatedAt                string `json:"created_at"`
+}

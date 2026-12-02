@@ -143,6 +143,55 @@ func Migrate(conn *sql.DB) error {
 			return fmt.Errorf("migrando asignaciones_turno a nullable: %w", err)
 		}
 	}
+
+	const authAndParosDDL = `
+CREATE TABLE IF NOT EXISTS usuarios (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	username TEXT NOT NULL UNIQUE,
+	nombre TEXT NOT NULL,
+	rol TEXT NOT NULL CHECK (rol IN ('mantenimiento', 'lider')),
+	password_hash TEXT NOT NULL,
+	activo INTEGER NOT NULL DEFAULT 1,
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS sesiones (
+	token TEXT PRIMARY KEY,
+	usuario_id INTEGER NOT NULL,
+	expires_at TEXT NOT NULL,
+	created_at TEXT NOT NULL DEFAULT (datetime('now')),
+	FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS paros_maquina (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	fecha TEXT NOT NULL,
+	turno TEXT NOT NULL CHECK (turno IN ('1er', '2do', '3er')),
+	maquina_id INTEGER NOT NULL,
+	asignacion_id INTEGER,
+	operador_nombre TEXT NOT NULL DEFAULT '',
+	operador_num_empleado TEXT NOT NULL DEFAULT '',
+	estado TEXT NOT NULL DEFAULT 'reportado' CHECK (estado IN ('reportado', 'en_atencion', 'resuelto')),
+	categoria_paro TEXT NOT NULL DEFAULT '',
+	porcentaje_funcionamiento INTEGER NOT NULL DEFAULT 100 CHECK (porcentaje_funcionamiento IN (25, 50, 75, 100)),
+	hora_inicio TEXT NOT NULL,
+	hora_atencion TEXT NOT NULL DEFAULT '',
+	atendido_por TEXT NOT NULL DEFAULT '',
+	atendido_por_rol TEXT NOT NULL DEFAULT '',
+	remediacion TEXT NOT NULL DEFAULT '',
+	hora_fin TEXT NOT NULL DEFAULT '',
+	minutos INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL DEFAULT (datetime('now')),
+	FOREIGN KEY (maquina_id) REFERENCES maquinas(id) ON DELETE CASCADE,
+	FOREIGN KEY (asignacion_id) REFERENCES asignaciones_turno(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_paros_maquina_fecha_turno ON paros_maquina(fecha, turno);
+CREATE INDEX IF NOT EXISTS idx_paros_maquina_maq_estado ON paros_maquina(maquina_id, estado);`
+
+	if _, err := conn.Exec(authAndParosDDL); err != nil {
+		return fmt.Errorf("aplicando migración usuarios/sesiones/paros_maquina: %w", err)
+	}
 	return nil
 }
 
