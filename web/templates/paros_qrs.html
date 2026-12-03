@@ -35,7 +35,7 @@
 
     <main class="flex-1 mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
       <div class="no-print flex items-center justify-between">
-        <p class="text-xs text-slate-500">Cada código QR apunta a <span class="font-mono font-semibold text-slate-700">https://192.168.16.57:8443/paros/maquina/&lt;id&gt;</span>.</p>
+        <p class="text-xs text-slate-500">Cada código QR apunta a <span class="font-mono font-semibold text-slate-700">https://192.168.16.132:8443/paros/maquina/&lt;id&gt;</span>.</p>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -57,7 +57,7 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.QRCode) return;
-      const baseUrl = 'https://192.168.16.57:8443';
+      const baseUrl = 'https://192.168.16.132:8443';
       const ids = [{{range .Maquinas}}{{.ID}},{{end}}];
       ids.forEach(id => {
         const el = document.getElementById('qr-box-' + id);

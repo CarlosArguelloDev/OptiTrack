@@ -215,12 +215,12 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected resolved paro with 75%% and minutos>=1, got %+v err=%v", closed, err)
 	}
 
-	// 6. Verificar que /paros/qrs apunta a https://192.168.16.57:8443
+	// 6. Verificar que /paros/qrs apunta a https://192.168.16.132:8443
 	reqQRs := httptest.NewRequest(http.MethodGet, "/paros/qrs", nil)
 	reqQRs = reqQRs.WithContext(WithUser(reqQRs.Context(), &manttoUser))
 	recQRs := httptest.NewRecorder()
 	paros.ServeMaquinasQRs(recQRs, reqQRs)
-	if recQRs.Code != http.StatusOK || !strings.Contains(recQRs.Body.String(), "https://192.168.16.57:8443") {
-		t.Fatalf("expected /paros/qrs to contain https://192.168.16.57:8443, got code=%d", recQRs.Code)
+	if recQRs.Code != http.StatusOK || !strings.Contains(recQRs.Body.String(), "https://192.168.16.132:8443") {
+		t.Fatalf("expected /paros/qrs to contain https://192.168.16.132:8443, got code=%d", recQRs.Code)
 	}
 }
