@@ -103,7 +103,7 @@ func (h *DashboardHandler) ServeDashboard(w http.ResponseWriter, r *http.Request
 	data.CurrentUser = CurrentUser(r)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if r.Header.Get("HX-Request") == "true" {
+	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Boosted") != "true" {
 		if err := h.tmpl.ExecuteTemplate(w, "matrix.html", data); err != nil {
 			http.Error(w, "Error renderizando tablero: "+err.Error(), http.StatusInternalServerError)
 		}

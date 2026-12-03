@@ -8,28 +8,7 @@
 </head>
 <body class="h-full">
   <div class="min-h-full flex flex-col">
-    <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <a href="/" class="flex items-center gap-3 shrink-0">
-          <img src="/static/optibelt-logo.png" alt="Optibelt" class="h-9 w-auto object-contain" />
-          <div class="hidden sm:block border-l border-slate-200 pl-3">
-            <span class="text-sm font-bold tracking-tight text-slate-900">Paros Técnicos</span>
-            <p class="text-[11px] text-slate-500 leading-none mt-0.5">Tiempo Muerto por Máquina</p>
-          </div>
-        </a>
-        <div class="hidden md:flex">{{template "nav.html" (navCtx "paros" .CurrentUser)}}</div>
-        <div class="flex items-center gap-2 shrink-0">
-          {{if .CurrentUser}}
-          <span class="hidden sm:inline rounded-full bg-[#EBF3FA] px-2.5 py-1 text-[11px] font-bold text-[#005596]">{{.CurrentUser.Nombre}}</span>
-          {{end}}
-          <a href="/paros/qrs"
-             class="btn-press inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-[#005596] hover:text-[#005596]">
-            Imprimir QRs
-          </a>
-          <a href="/logout" class="btn-press h-9 inline-flex items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:text-[#E31E24]">Salir</a>
-        </div>
-      </div>
-    </header>
+    {{template "header.html" (navCtx "paros" .CurrentUser)}}
 
     <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-5 pb-24 md:pb-6 space-y-4">
       <form id="filtros-paros"
@@ -62,6 +41,10 @@
             </select>
             <input id="paros-q" type="search" name="q" value="{{.FiltroQuery}}" placeholder="Buscar máquina, operador, motivo..."
                    class="h-9 w-full sm:w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs focus:border-[#005596] focus:outline-none" />
+            <a href="/paros/qrs" hx-boost="false"
+               class="btn-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-[#005596] hover:text-[#005596]">
+              Imprimir QRs
+            </a>
             <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
           </div>
         </section>
