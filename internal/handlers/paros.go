@@ -452,18 +452,44 @@ func (h *ParosHandler) EliminarParo(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ServeMaquinasQRs renderiza la hoja imprimible de códigos QR para pegar en cada máquina.
+// ServeMaquinasQRs renderiza la hoja imprimible de códigos QR (1/4 de página por máquina o todas).
 func (h *ParosHandler) ServeMaquinasQRs(w http.ResponseWriter, r *http.Request) {
-	maquinas, err := h.repo.ListMaquinas(r.Context())
-	if err != nil {
-		http.Error(w, "Error cargando máquinas: "+err.Error(), http.StatusInternalServerError)
-		return
+	var maquinas []models.Maquina
+	singleMachine := false
+	if maqIDStr := strings.TrimSpace(r.URL.Query().Get("maquina_id")); maqIDStr != "" {
+		maqID, err := strconv.ParseInt(maqIDStr, 10, 64)
+		if err != nil || maqID <= 0 {
+			http.Error(w, "ID de máquina inválido", http.StatusBadRequest)
+			return
+		}
+		maq, err := h.repo.GetMaquinaPorID(r.Context(), maqID)
+		if err != nil {
+			http.Error(w, "Máquina no encontrada", http.StatusNotFound)
+			return
+		}
+		maquinas = []models.Maquina{maq}
+		singleMachine = true
+	} else {
+		var err error
+		maquinas, err = h.repo.ListMaquinas(r.Context())
+		if err != nil {
+			http.Error(w, "Error cargando máquinas: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
+	autoPrint := r.URL.Query().Get("print") == "1"
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := h.tmpl.ExecuteTemplate(w, "paros_qrs.html", struct {
-		Maquinas    []models.Maquina
-		CurrentUser *models.Usuario
-	}{Maquinas: maquinas, CurrentUser: CurrentUser(r)}); err != nil {
+		Maquinas      []models.Maquina
+		CurrentUser   *models.Usuario
+		SingleMachine bool
+		AutoPrint     bool
+	}{
+		Maquinas:      maquinas,
+		CurrentUser:   CurrentUser(r),
+		SingleMachine: singleMachine,
+		AutoPrint:     autoPrint,
+	}); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

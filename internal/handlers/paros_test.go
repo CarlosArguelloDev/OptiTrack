@@ -224,3 +224,54 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected /paros/qrs to contain https://192.168.16.132:8443, got code=%d", recQRs.Code)
 	}
 }
+
+func TestMaquinasQRPrintSingleAndAll(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+
+	repo := repository.New(conn)
+	if err := repo.CreateMaquina(t.Context(), models.Maquina{Nombre: "UKG01", Proceso: "Confection"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CreateMaquina(t.Context(), models.Maquina{Nombre: "PRENSA-02", Proceso: "Vulcanized"}); err != nil {
+		t.Fatal(err)
+	}
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatalf("NewDashboardHandler: %v", err)
+	}
+	paros := NewParosHandler(repo, dash.Templates())
+
+	// 1. /paros ya no debe mostrar el botón Imprimir QRs
+	reqParos := httptest.NewRequest(http.MethodGet, "/paros", nil)
+	recParos := httptest.NewRecorder()
+	paros.ServeParos(recParos, reqParos)
+	if recParos.Code != http.StatusOK || strings.Contains(recParos.Body.String(), "Imprimir QRs") {
+		t.Fatalf("expected /paros not to contain Imprimir QRs, got code=%d", recParos.Code)
+	}
+
+	// 2. /paros/qrs?maquina_id=1&print=1 renderiza solo máquina 1 con window.print()
+	reqOne := httptest.NewRequest(http.MethodGet, "/paros/qrs?maquina_id=1&print=1", nil)
+	recOne := httptest.NewRecorder()
+	paros.ServeMaquinasQRs(recOne, reqOne)
+	bodyOne := recOne.Body.String()
+	if recOne.Code != http.StatusOK || !strings.Contains(bodyOne, "UKG01") || strings.Contains(bodyOne, "PRENSA-02") || !strings.Contains(bodyOne, "window.print()") {
+		t.Fatalf("single machine QR print failed: code=%d body=%s", recOne.Code, bodyOne)
+	}
+
+	// 3. /paros/qrs?print=1 renderiza todas las máquinas
+	reqAll := httptest.NewRequest(http.MethodGet, "/paros/qrs?print=1", nil)
+	recAll := httptest.NewRecorder()
+	paros.ServeMaquinasQRs(recAll, reqAll)
+	bodyAll := recAll.Body.String()
+	if recAll.Code != http.StatusOK || !strings.Contains(bodyAll, "UKG01") || !strings.Contains(bodyAll, "PRENSA-02") {
+		t.Fatalf("all machines QR print failed: code=%d", recAll.Code)
+	}
+}

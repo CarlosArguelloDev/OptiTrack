@@ -30,7 +30,7 @@
           <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{if eq .Proceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.Proceso}}</span>
         </td>
         <td class="px-3 py-2.5 text-right space-x-3 whitespace-nowrap">
-          <a href="/paros/maquina/{{.ID}}" class="text-emerald-700 hover:underline font-semibold">QR / Paro</a>
+          <a href="/paros/qrs?maquina_id={{.ID}}&print=1" target="_blank" hx-boost="false" class="text-emerald-700 hover:underline font-semibold">Imprimir QR</a>
           <button type="button" onclick="abrirModalMaquina('{{.ID}}', '{{.Nombre}}', '{{.Proceso}}')" class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
           <button type="button" hx-delete="/catalogos/maquinas/{{.ID}}?q={{$.Query}}&proceso={{$.Proceso}}" hx-target="#tabla-maquinas" hx-swap="innerHTML" hx-confirm="¿Eliminar la máquina {{.Nombre}}?" class="text-[#E31E24] hover:underline font-semibold cursor-pointer">Eliminar</button>
         </td>
