@@ -65,19 +65,24 @@
       </section>
 
       {{else if eq .ParoActivo.Estado "reportado"}}
-      <!-- Etapa 1: Paro reportado automáticamente por Operador -->
-      <form method="POST" action="/paros/{{.ParoActivo.ID}}/operador" class="card-surface border-rose-300 p-4 space-y-4 enter-fade">
+      <!-- Etapa 1: Paro reportado automáticamente por Operador (auto-guardado) -->
+      <form id="form-operador-paro"
+            hx-post="/paros/{{.ParoActivo.ID}}/operador"
+            hx-target="#op-save-status"
+            hx-swap="innerHTML"
+            class="card-surface border-rose-300 p-4 space-y-4 enter-fade">
         <div class="flex items-center justify-between rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5">
           <div class="flex items-center gap-2">
             <span class="h-2.5 w-2.5 rounded-full bg-[#E31E24] animate-pulse"></span>
             <span class="text-xs font-bold uppercase tracking-wider text-[#E31E24]">En Paro · Reportado</span>
           </div>
-          <span class="font-mono text-xs font-bold text-rose-900">Inicio: {{.ParoActivo.HoraInicio}}</span>
+          <span class="font-mono text-xs font-bold text-rose-900 cursor-help" title="{{.ParoActivo.HoraInicio}}">Inicio: {{fmtHHMM .ParoActivo.HoraInicio}}</span>
         </div>
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">Tipo de Paro</label>
-          <select name="categoria_paro" required class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800">
+          <select name="categoria_paro" onchange="htmx.trigger(this.form, 'submit')"
+                  class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800">
             <option value="">Selecciona el motivo del paro…</option>
             {{range .CategoriasParo}}
             <option value="{{.Nombre}}" {{if eq $.ParoActivo.CategoriaParo .Nombre}}selected{{end}}>{{.Nombre}}</option>
@@ -90,7 +95,7 @@
           <input type="hidden" id="pct-operador-val" name="porcentaje_funcionamiento" value="{{.ParoActivo.PorcentajeFuncionamiento}}" />
           <div class="grid grid-cols-5 gap-1.5">
             {{range $p := (sliceInts 0 25 50 75 100)}}
-            <button type="button" onclick="selectPct('pct-operador-val', 'pct-op-btn', {{$p}}, this)"
+            <button type="button" onclick="selectPct('pct-operador-val', 'pct-op-btn', {{$p}}, this, true)"
                     class="pct-op-btn btn-press h-11 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer {{if eq $.ParoActivo.PorcentajeFuncionamiento $p}}bg-[#005596] text-white border-[#005596]{{else}}bg-white text-slate-700 border-slate-200{{end}}">
               {{$p}}%
             </button>
@@ -98,10 +103,7 @@
           </div>
         </div>
 
-        <button type="submit"
-                class="btn-press w-full h-11 rounded-xl bg-[#E31E24] text-sm font-bold text-white hover:bg-rose-700 shadow-sm cursor-pointer">
-          Guardar reporte de paro
-        </button>
+        <div id="op-save-status" class="text-[11px] text-slate-500">Los cambios se guardan automáticamente al seleccionar.</div>
       </form>
 
       {{else if eq .ParoActivo.Estado "en_atencion"}}
@@ -116,8 +118,8 @@
               </span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] text-amber-900 font-mono pt-1">
-              <div>Paro: <strong>{{.ParoActivo.HoraInicio}}</strong></div>
-              <div>Atención: <strong>{{.ParoActivo.HoraAtencion}}</strong></div>
+              <div>Paro: <strong class="cursor-help" title="{{.ParoActivo.HoraInicio}}">{{fmtHHMM .ParoActivo.HoraInicio}}</strong></div>
+              <div>Atención: <strong class="cursor-help" title="{{.ParoActivo.HoraAtencion}}">{{fmtHHMM .ParoActivo.HoraAtencion}}</strong></div>
             </div>
           </div>
 
@@ -136,7 +138,7 @@
             <input type="hidden" id="pct-cierre-val" name="porcentaje_funcionamiento" value="{{.ParoActivo.PorcentajeFuncionamiento}}" />
             <div class="grid grid-cols-5 gap-1.5">
               {{range $p := (sliceInts 0 25 50 75 100)}}
-              <button type="button" onclick="selectPct('pct-cierre-val', 'pct-close-btn', {{$p}}, this)"
+              <button type="button" onclick="selectPct('pct-cierre-val', 'pct-close-btn', {{$p}}, this, false)"
                       class="pct-close-btn btn-press h-11 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer {{if eq $.ParoActivo.PorcentajeFuncionamiento $p}}bg-[#005596] text-white border-[#005596]{{else}}bg-white text-slate-700 border-slate-200{{end}}">
                 {{$p}}%
               </button>
@@ -152,7 +154,7 @@
 
           <button type="submit"
                   class="btn-press w-full h-12 rounded-xl bg-emerald-600 text-sm font-bold text-white hover:bg-emerald-700 shadow-sm cursor-pointer">
-            ✓ Ya quedó / Cerrar Paro
+            Cerrar Paro
           </button>
         </form>
         {{else}}
@@ -164,8 +166,8 @@
           </div>
           <p class="text-sm font-bold text-slate-900">Atendido por: {{.ParoActivo.AtendidoPor}}</p>
           <div class="text-xs text-slate-600 space-y-0.5 font-mono">
-            <div>Hora de paro: {{.ParoActivo.HoraInicio}}</div>
-            <div>Inicio atención: {{.ParoActivo.HoraAtencion}}</div>
+            <div>Hora de paro: <span class="cursor-help" title="{{.ParoActivo.HoraInicio}}">{{fmtHHMM .ParoActivo.HoraInicio}}</span></div>
+            <div>Inicio atención: <span class="cursor-help" title="{{.ParoActivo.HoraAtencion}}">{{fmtHHMM .ParoActivo.HoraAtencion}}</span></div>
           </div>
           {{if .ParoActivo.CategoriaParo}}
           <div class="text-xs font-semibold text-slate-700 pt-1">Motivo reportado: {{.ParoActivo.CategoriaParo}}</div>
@@ -188,11 +190,11 @@
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase
                   {{if eq .Estado "reportado"}}bg-rose-100 text-[#E31E24]
                   {{else if eq .Estado "en_atencion"}}bg-amber-100 text-amber-800
-                  {{else}}bg-emerald-100 text-emerald-700{{end}}">{{.Estado}}</span>
+                  {{else}}bg-emerald-100 text-emerald-700{{end}}">{{estadoLabel .Estado}}</span>
                 <span class="font-bold text-slate-900">{{if .CategoriaParo}}{{.CategoriaParo}}{{else}}Sin motivo aún{{end}}</span>
                 <span class="font-mono text-[11px] text-slate-500">({{.PorcentajeFuncionamiento}}%)</span>
               </div>
-              <div class="text-[11px] text-slate-500 font-mono">Inicio: {{.HoraInicio}}{{if .AtendidoPor}} · Atiende: {{.AtendidoPor}}{{end}}</div>
+              <div class="text-[11px] text-slate-500 font-mono">Inicio: <span class="cursor-help" title="{{.HoraInicio}}">{{fmtHHMM .HoraInicio}}</span>{{if .AtendidoPor}} · Atiende: {{.AtendidoPor}}{{end}}</div>
               {{if .Remediacion}}<div class="text-[11px] text-slate-700">Remediación: {{.Remediacion}}</div>{{end}}
             </div>
             {{if gt .Minutos 0}}
@@ -207,7 +209,7 @@
   </div>
 
   <script>
-    function selectPct(inputId, btnClass, val, btn) {
+    function selectPct(inputId, btnClass, val, btn, autoSubmit) {
       document.getElementById(inputId).value = val;
       document.querySelectorAll('.' + btnClass).forEach(b => {
         b.classList.remove('bg-[#005596]', 'text-white', 'border-[#005596]');
@@ -215,6 +217,10 @@
       });
       btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
       btn.classList.add('bg-[#005596]', 'text-white', 'border-[#005596]');
+      if (autoSubmit && btn) {
+        const f = btn.closest('form');
+        if (f && window.htmx) htmx.trigger(f, 'submit');
+      }
     }
   </script>
   {{template "mobile_nav.html" (navCtx "paros" .CurrentUser)}}

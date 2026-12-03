@@ -215,13 +215,13 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected resolved paro with 75%% and minutos>=1, got %+v err=%v", closed, err)
 	}
 
-	// 6. Verificar que /paros/qrs apunta a https://192.168.16.132:8443
+	// 6. Verificar que /paros/qrs apunta a http://192.168.16.132:8081
 	reqQRs := httptest.NewRequest(http.MethodGet, "/paros/qrs", nil)
 	reqQRs = reqQRs.WithContext(WithUser(reqQRs.Context(), &manttoUser))
 	recQRs := httptest.NewRecorder()
 	paros.ServeMaquinasQRs(recQRs, reqQRs)
-	if recQRs.Code != http.StatusOK || !strings.Contains(recQRs.Body.String(), "https://192.168.16.132:8443") {
-		t.Fatalf("expected /paros/qrs to contain https://192.168.16.132:8443, got code=%d", recQRs.Code)
+	if recQRs.Code != http.StatusOK || !strings.Contains(recQRs.Body.String(), "http://192.168.16.132:8081") {
+		t.Fatalf("expected /paros/qrs to contain http://192.168.16.132:8081, got code=%d", recQRs.Code)
 	}
 }
 
@@ -273,5 +273,89 @@ func TestMaquinasQRPrintSingleAndAll(t *testing.T) {
 	bodyAll := recAll.Body.String()
 	if recAll.Code != http.StatusOK || !strings.Contains(bodyAll, "UKG01") || !strings.Contains(bodyAll, "PRENSA-02") {
 		t.Fatalf("all machines QR print failed: code=%d", recAll.Code)
+	}
+}
+
+func TestParosAutoSaveCerrarLabelYTablaReactiva(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+
+	repo := repository.New(conn)
+	if err := repo.CreateMaquina(t.Context(), models.Maquina{Nombre: "UKG01", Proceso: "Confection"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CreateMaquina(t.Context(), models.Maquina{Nombre: "PRENSA-02", Proceso: "Vulcanized"}); err != nil {
+		t.Fatal(err)
+	}
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatalf("NewDashboardHandler: %v", err)
+	}
+	paros := NewParosHandler(repo, dash.Templates())
+	auth := NewAuthHandler(repo, dash.Templates())
+	if err := auth.EnsureDefaultUsers(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	manttoUser, err := repo.GetUsuarioByUsername(t.Context(), "mantto")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Operador escanea UKG01 -> reportado sin botón "Guardar reporte de paro"
+	reqScan := httptest.NewRequest(http.MethodGet, "/paros/maquina/1", nil)
+	reqScan.SetPathValue("id", "1")
+	recScan := httptest.NewRecorder()
+	paros.ServeParoMaquina(recScan, reqScan)
+	bodyScan := recScan.Body.String()
+	if recScan.Code != http.StatusOK || strings.Contains(bodyScan, "Guardar reporte de paro") || !strings.Contains(bodyScan, "Guardan automáticamente") && !strings.Contains(bodyScan, "guardan automáticamente") {
+		t.Fatalf("expected auto-save form without submit button, got code=%d", recScan.Code)
+	}
+
+	// 2. Auto-guardado HTMX cambiando solo % sin categoría
+	autoForm := url.Values{"porcentaje_funcionamiento": {"50"}}
+	reqAuto := httptest.NewRequest(http.MethodPost, "/paros/1/operador", strings.NewReader(autoForm.Encode()))
+	reqAuto.SetPathValue("id", "1")
+	reqAuto.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqAuto.Header.Set("HX-Request", "true")
+	recAuto := httptest.NewRecorder()
+	paros.ActualizarParoOperador(recAuto, reqAuto)
+	if recAuto.Code != http.StatusOK || !strings.Contains(recAuto.Body.String(), "Guardado automáticamente") {
+		t.Fatalf("auto-save HTMX failed: code=%d body=%s", recAuto.Code, recAuto.Body.String())
+	}
+
+	// 3. Mantenimiento escanea UKG01 -> en_atencion con botón "Cerrar Paro" (sin "Ya quedó")
+	reqAtt := httptest.NewRequest(http.MethodGet, "/paros/maquina/1", nil)
+	reqAtt.SetPathValue("id", "1")
+	reqAtt = reqAtt.WithContext(WithUser(reqAtt.Context(), &manttoUser))
+	recAtt := httptest.NewRecorder()
+	paros.ServeParoMaquina(recAtt, reqAtt)
+	bodyAtt := recAtt.Body.String()
+	if recAtt.Code != http.StatusOK || !strings.Contains(bodyAtt, "Cerrar Paro") || strings.Contains(bodyAtt, "Ya quedó") {
+		t.Fatalf("expected 'Cerrar Paro' without 'Ya quedó', got code=%d", recAtt.Code)
+	}
+
+	// 4. Crear un paro en 'reportado' en máquina 2 y verificar tabla reactiva + HH:MM + title
+	reqScan2 := httptest.NewRequest(http.MethodGet, "/paros/maquina/2", nil)
+	reqScan2.SetPathValue("id", "2")
+	paros.ServeParoMaquina(httptest.NewRecorder(), reqScan2)
+
+	reqList := httptest.NewRequest(http.MethodGet, "/paros", nil)
+	reqList = reqList.WithContext(WithUser(reqList.Context(), &manttoUser))
+	reqList.Header.Set("HX-Request", "true")
+	recList := httptest.NewRecorder()
+	paros.ServeParos(recList, reqList)
+	bodyList := recList.Body.String()
+	if recList.Code != http.StatusOK ||
+		!strings.Contains(bodyList, "En Paro") ||
+		!strings.Contains(bodyList, "Atendiendo") ||
+		!strings.Contains(bodyList, `underline decoration-dotted cursor-help" title="`) {
+		t.Fatalf("reactive paros_list failed: code=%d body=%s", recList.Code, bodyList)
 	}
 }

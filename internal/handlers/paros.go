@@ -320,16 +320,25 @@ func (h *ParosHandler) ActualizarParoOperador(w http.ResponseWriter, r *http.Req
 	pct, errPct := strconv.Atoi(strings.TrimSpace(r.FormValue("porcentaje_funcionamiento")))
 	user := CurrentUser(r)
 
-	if categoria == "" || errPct != nil || !isValidPct(pct) {
+	if errPct != nil || !isValidPct(pct) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusBadRequest)
-		data, _ := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, &paro, "", "Selecciona el tipo de paro y un % válido (0, 25, 50, 75 o 100).")
+		if r.Header.Get("HX-Request") == "true" {
+			_, _ = w.Write([]byte(`<span class="text-xs font-semibold text-[#E31E24]">Selecciona un % válido (0, 25, 50, 75 o 100).</span>`))
+			return
+		}
+		data, _ := h.buildParoMaquinaViewData(r.Context(), user, paro.Fecha, paro.Turno, maq, &paro, "", "Selecciona un % válido (0, 25, 50, 75 o 100).")
 		_ = h.tmpl.ExecuteTemplate(w, "paro_maquina.html", data)
 		return
 	}
 
 	if err := h.repo.UpdateParoOperador(r.Context(), paroID, categoria, pct); err != nil {
 		http.Error(w, "Error actualizando paro: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">✓ Guardado automáticamente</span>`))
 		return
 	}
 	updated, err := h.repo.GetParoMaquinaPorID(r.Context(), paroID)

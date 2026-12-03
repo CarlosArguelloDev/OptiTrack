@@ -32,32 +32,41 @@
   <div class="card-surface p-6 text-center text-xs text-slate-500">No hay paros técnicos registrados en este turno.</div>
   {{end}}
   {{range .Paros}}
-  <div class="card-surface p-3.5 space-y-2">
+  <div class="card-surface p-3.5 space-y-2 border-l-4
+    {{if eq .Estado "reportado"}}border-l-[#E31E24] bg-rose-50/50
+    {{else if eq .Estado "en_atencion"}}border-l-amber-500 bg-amber-50/50
+    {{else}}border-l-emerald-500{{end}}">
     <div class="flex items-start justify-between gap-2">
       <div>
         <div class="flex items-center gap-1.5">
           <a href="/paros/maquina/{{.MaquinaID}}?fecha={{.Fecha}}&turno={{.Turno}}" class="text-sm font-bold text-[#005596] hover:underline">{{.MaquinaNombre}}</a>
-          <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase
+          <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase
             {{if eq .Estado "reportado"}}bg-rose-100 text-[#E31E24]
             {{else if eq .Estado "en_atencion"}}bg-amber-100 text-amber-800
-            {{else}}bg-emerald-100 text-emerald-700{{end}}">{{.Estado}}</span>
+            {{else}}bg-emerald-100 text-emerald-700{{end}}">
+            <span class="h-1.5 w-1.5 rounded-full {{if eq .Estado "reportado"}}bg-[#E31E24] animate-pulse{{else if eq .Estado "en_atencion"}}bg-amber-500 animate-pulse{{else}}bg-emerald-600{{end}}"></span>
+            {{estadoLabel .Estado}}
+          </span>
         </div>
         <div class="text-[11px] text-slate-600 mt-0.5">{{if .OperadorNombre}}{{.OperadorNombre}} ({{.OperadorNumEmpleado}}){{else}}Sin operador asignado{{end}}</div>
       </div>
-      <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-800">{{.PorcentajeFuncionamiento}}%</span>
+      <span class="rounded-full px-2.5 py-1 text-xs font-bold tabular-nums
+        {{if eq .PorcentajeFuncionamiento 0}}bg-rose-100 text-[#E31E24]
+        {{else if lt .PorcentajeFuncionamiento 100}}bg-amber-100 text-amber-800
+        {{else}}bg-emerald-100 text-emerald-700{{end}}">{{.PorcentajeFuncionamiento}}%</span>
     </div>
 
     <div class="text-xs font-semibold text-slate-800">{{if .CategoriaParo}}{{.CategoriaParo}}{{else}}Sin motivo asignado{{end}}</div>
 
-    <div class="grid grid-cols-2 gap-1 text-[10px] font-mono text-slate-500">
-      <div>Inicio: {{.HoraInicio}}</div>
-      <div>{{if .HoraAtencion}}Atención: {{.HoraAtencion}}{{else}}Sin atender{{end}}</div>
-      {{if .AtendidoPor}}<div>Atiende: {{.AtendidoPor}}</div>{{end}}
-      {{if .HoraFin}}<div>Fin: {{.HoraFin}} ({{.Minutos}}m)</div>{{end}}
+    <div class="grid grid-cols-3 gap-1 text-[11px] font-mono text-slate-600">
+      <div>Ini: <span class="underline decoration-dotted cursor-help font-semibold" title="{{.HoraInicio}}">{{fmtHHMM .HoraInicio}}</span></div>
+      <div>{{if .HoraAtencion}}Atn: <span class="underline decoration-dotted cursor-help font-semibold" title="{{.HoraAtencion}}">{{fmtHHMM .HoraAtencion}}</span>{{else}}Sin atender{{end}}</div>
+      <div>{{if .HoraFin}}Fin: <span class="underline decoration-dotted cursor-help font-semibold" title="{{.HoraFin}}">{{fmtHHMM .HoraFin}}</span> ({{.Minutos}}m){{else}}En curso{{end}}</div>
     </div>
+    {{if .AtendidoPor}}<div class="text-[11px] text-slate-600">Atiende: <span class="font-semibold text-slate-800">{{.AtendidoPor}}</span></div>{{end}}
 
     {{if .Remediacion}}
-    <p class="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5">{{.Remediacion}}</p>
+    <p class="text-[11px] text-slate-600 bg-white/80 rounded-lg px-2.5 py-1.5 border border-slate-200/70">{{.Remediacion}}</p>
     {{end}}
 
     <div class="flex items-center justify-between pt-1">
@@ -85,52 +94,79 @@
       <thead>
         <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
           <th class="px-3.5 py-2.5 text-left">Estado</th>
-          <th class="px-3.5 py-2.5 text-left">Máquina</th>
-          <th class="px-3.5 py-2.5 text-left">Operador</th>
-          <th class="px-3.5 py-2.5 text-left">Motivo</th>
-          <th class="px-3.5 py-2.5 text-center">% Func.</th>
-          <th class="px-3.5 py-2.5 text-left">Tiempos</th>
-          <th class="px-3.5 py-2.5 text-left">Atendido por / Remediación</th>
-          <th class="px-3.5 py-2.5 text-right">Minutos</th>
+          <th class="px-3.5 py-2.5 text-left">Máquina / Operador</th>
+          <th class="px-3.5 py-2.5 text-left">Motivo / % Func.</th>
+          <th class="px-3.5 py-2.5 text-center">Inicio</th>
+          <th class="px-3.5 py-2.5 text-left">Atención</th>
+          <th class="px-3.5 py-2.5 text-center">Cierre / Min</th>
+          <th class="px-3.5 py-2.5 text-left">Remediación</th>
           <th class="px-3.5 py-2.5 text-right">Acciones</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200/70">
         {{if eq (len .Paros) 0}}
-        <tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">No hay paros técnicos registrados en este turno.</td></tr>
+        <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">No hay paros técnicos registrados en este turno.</td></tr>
         {{end}}
         {{range .Paros}}
-        <tr class="hover:bg-slate-50/70">
+        <tr class="border-l-4 transition-colors
+          {{if eq .Estado "reportado"}}border-l-[#E31E24] bg-rose-50/60 hover:bg-rose-50
+          {{else if eq .Estado "en_atencion"}}border-l-amber-500 bg-amber-50/60 hover:bg-amber-50
+          {{else}}border-l-emerald-500 bg-white hover:bg-slate-50/70{{end}}">
           <td class="px-3.5 py-2.5 whitespace-nowrap">
-            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase
+            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase
               {{if eq .Estado "reportado"}}bg-rose-100 text-[#E31E24]
               {{else if eq .Estado "en_atencion"}}bg-amber-100 text-amber-800
-              {{else}}bg-emerald-100 text-emerald-700{{end}}">{{.Estado}}</span>
+              {{else}}bg-emerald-100 text-emerald-700{{end}}">
+              <span class="h-1.5 w-1.5 rounded-full {{if eq .Estado "reportado"}}bg-[#E31E24] animate-pulse{{else if eq .Estado "en_atencion"}}bg-amber-500 animate-pulse{{else}}bg-emerald-600{{end}}"></span>
+              {{estadoLabel .Estado}}
+            </span>
           </td>
           <td class="px-3.5 py-2.5 whitespace-nowrap">
-            <a href="/paros/maquina/{{.MaquinaID}}?fecha={{.Fecha}}&turno={{.Turno}}" class="font-bold text-[#005596] hover:underline">{{.MaquinaNombre}}</a>
-            <span class="ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq .MaquinaProceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.MaquinaProceso}}</span>
+            <div class="flex items-center gap-1.5">
+              <a href="/paros/maquina/{{.MaquinaID}}?fecha={{.Fecha}}&turno={{.Turno}}" class="font-bold text-[#005596] hover:underline">{{.MaquinaNombre}}</a>
+              <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{if eq .MaquinaProceso "Vulcanized"}}bg-orange-50 text-orange-700{{else}}bg-[#EBF3FA] text-[#005596]{{end}}">{{.MaquinaProceso}}</span>
+            </div>
+            <div class="text-[11px] text-slate-600 mt-0.5">
+              {{if .OperadorNombre}}{{.OperadorNombre}} <span class="font-mono text-slate-400">({{.OperadorNumEmpleado}})</span>{{else}}<span class="text-slate-400">Sin operador asignado</span>{{end}}
+            </div>
+          </td>
+          <td class="px-3.5 py-2.5">
+            <div class="font-medium text-slate-800">{{if .CategoriaParo}}{{.CategoriaParo}}{{else}}<span class="text-slate-400">Pendiente</span>{{end}}</div>
+            <span class="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums
+              {{if eq .PorcentajeFuncionamiento 0}}bg-rose-100 text-[#E31E24]
+              {{else if lt .PorcentajeFuncionamiento 100}}bg-amber-100 text-amber-800
+              {{else}}bg-emerald-100 text-emerald-700{{end}}">{{.PorcentajeFuncionamiento}}% func.</span>
+          </td>
+          <td class="px-3.5 py-2.5 text-center font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
+            <span class="underline decoration-dotted cursor-help" title="{{.HoraInicio}}">{{fmtHHMM .HoraInicio}}</span>
           </td>
           <td class="px-3.5 py-2.5 whitespace-nowrap">
-            {{if .OperadorNombre}}
-              <span class="font-semibold text-slate-800">{{.OperadorNombre}}</span>
-              <span class="ml-1 font-mono text-[11px] text-slate-400">{{.OperadorNumEmpleado}}</span>
+            {{if .HoraAtencion}}
+              <div class="font-mono text-xs font-semibold text-slate-700">
+                <span class="underline decoration-dotted cursor-help" title="{{.HoraAtencion}}">{{fmtHHMM .HoraAtencion}}</span>
+              </div>
+              {{if .AtendidoPor}}<div class="text-[11px] text-slate-600">{{.AtendidoPor}}</div>{{end}}
+            {{else}}
+              <span class="text-[11px] text-slate-400">Pendiente</span>
+            {{end}}
+          </td>
+          <td class="px-3.5 py-2.5 text-center whitespace-nowrap">
+            {{if .HoraFin}}
+              <div class="font-mono text-xs font-semibold text-slate-700">
+                <span class="underline decoration-dotted cursor-help" title="{{.HoraFin}}">{{fmtHHMM .HoraFin}}</span>
+              </div>
+              <span class="mt-0.5 inline-block rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#E31E24]">{{.Minutos}} min</span>
+            {{else}}
+              <span class="text-[11px] font-semibold text-amber-700">En curso</span>
+            {{end}}
+          </td>
+          <td class="px-3.5 py-2.5 max-w-xs">
+            {{if .Remediacion}}
+              <div class="text-[11px] text-slate-700 truncate" title="{{.Remediacion}}">{{.Remediacion}}</div>
             {{else}}
               <span class="text-slate-400">—</span>
             {{end}}
           </td>
-          <td class="px-3.5 py-2.5 font-medium text-slate-800">{{if .CategoriaParo}}{{.CategoriaParo}}{{else}}<span class="text-slate-400">Pendiente</span>{{end}}</td>
-          <td class="px-3.5 py-2.5 text-center font-bold tabular-nums text-slate-800">{{.PorcentajeFuncionamiento}}%</td>
-          <td class="px-3.5 py-2.5 font-mono text-[11px] text-slate-600 whitespace-nowrap">
-            <div>Ini: {{.HoraInicio}}</div>
-            {{if .HoraAtencion}}<div>Atn: {{.HoraAtencion}}</div>{{end}}
-            {{if .HoraFin}}<div>Fin: {{.HoraFin}}</div>{{end}}
-          </td>
-          <td class="px-3.5 py-2.5 max-w-xs">
-            {{if .AtendidoPor}}<div class="font-semibold text-slate-800">{{.AtendidoPor}}</div>{{end}}
-            {{if .Remediacion}}<div class="text-[11px] text-slate-500 truncate" title="{{.Remediacion}}">{{.Remediacion}}</div>{{end}}
-          </td>
-          <td class="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#E31E24] whitespace-nowrap">{{if gt .Minutos 0}}{{.Minutos}} min{{else}}—{{end}}</td>
           <td class="px-3.5 py-2.5 text-right whitespace-nowrap space-x-2">
             <a href="/paros/maquina/{{.MaquinaID}}?fecha={{.Fecha}}&turno={{.Turno}}" class="text-[#005596] hover:underline font-semibold">
               {{if eq .Estado "resuelto"}}Ver{{else}}Atender{{end}}

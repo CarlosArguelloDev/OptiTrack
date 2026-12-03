@@ -70,7 +70,11 @@
         </div>
       </section>
 
-      <div id="paros-list-container">
+      <div id="paros-list-container"
+           hx-get="/paros"
+           hx-include="#filtros-paros"
+           hx-trigger="every 10s"
+           hx-swap="innerHTML">
         {{template "paros_list.html" .}}
       </div>
     </main>

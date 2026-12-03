@@ -74,6 +74,32 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 			}
 			return strings.Join(parts, ",")
 		},
+		"fmtHHMM": func(ts string) string {
+			ts = strings.TrimSpace(ts)
+			if ts == "" {
+				return ""
+			}
+			// Soporta "2026-12-03 10:15:42" o "2026-12-03T10:15:42"
+			if idx := strings.IndexAny(ts, " T"); idx >= 0 && idx+6 <= len(ts) {
+				return ts[idx+1 : idx+6]
+			}
+			if len(ts) >= 5 {
+				return ts[:5]
+			}
+			return ts
+		},
+		"estadoLabel": func(estado string) string {
+			switch estado {
+			case "reportado":
+				return "En Paro"
+			case "en_atencion":
+				return "Atendiendo"
+			case "resuelto":
+				return "Resuelto"
+			default:
+				return estado
+			}
+		},
 	}
 	tmpl, err := template.New("root").Funcs(funcs).ParseFS(
 		templateFS,

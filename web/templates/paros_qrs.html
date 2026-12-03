@@ -47,7 +47,7 @@
           <h1 class="text-xl font-bold text-slate-900">
             {{if and .SingleMachine (gt (len .Maquinas) 0)}}Etiqueta QR — {{(index .Maquinas 0).Nombre}}{{else}}Etiquetas QR de Máquinas{{end}}
           </h1>
-          <p class="text-xs text-slate-500">Formato 1/4 de página (4 etiquetas por hoja Carta). Apunta a <span class="font-mono font-semibold text-slate-700">https://192.168.16.132:8443/paros/maquina/&lt;id&gt;</span>.</p>
+          <p class="text-xs text-slate-500">Formato 1/4 de página (4 etiquetas por hoja Carta). Apunta a <span class="font-mono font-semibold text-slate-700">http://192.168.16.132:8081/paros/maquina/&lt;id&gt;</span>.</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <a href="/catalogos/maquinas"
@@ -82,7 +82,7 @@
     (function () {
       function renderQRs() {
         if (!window.QRCode) return;
-        const baseUrl = 'https://192.168.16.132:8443';
+        const baseUrl = 'http://192.168.16.132:8081';
         const ids = [{{range .Maquinas}}{{.ID}},{{end}}];
         ids.forEach(id => {
           const el = document.getElementById('qr-box-' + id);

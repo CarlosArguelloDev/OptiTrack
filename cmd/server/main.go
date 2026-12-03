@@ -14,10 +14,7 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", ":8080", "Dirección HTTP de escucha (vacío para deshabilitar)")
-	tlsAddr := flag.String("tls-addr", ":8443", "Dirección HTTPS de escucha para escáner QR móvil (vacío para deshabilitar)")
-	tlsCert := flag.String("tls-cert", "./certs/optitrack.crt", "Ruta al certificado TLS")
-	tlsKey := flag.String("tls-key", "./certs/optitrack.key", "Ruta a la llave privada TLS")
+	addr := flag.String("addr", ":8080", "Dirección HTTP de escucha")
 	dbPath := flag.String("db", "./optitrack.db", "Ruta a la base de datos SQLite")
 	flag.Parse()
 
@@ -120,28 +117,6 @@ func main() {
 			WriteTimeout:      15 * time.Second,
 			IdleTimeout:       60 * time.Second,
 		}
-	}
-
-	if *tlsAddr != "" {
-		if err := ensureSelfSignedCert(*tlsCert, *tlsKey); err != nil {
-			log.Fatalf("error preparando certificado TLS: %v", err)
-		}
-		tlsSrv := newServer(*tlsAddr)
-		log.Printf("OptiTrack HTTPS escuchando en https://localhost%s", *tlsAddr)
-		for _, ip := range localIPv4Addrs() {
-			log.Printf("OptiTrack HTTPS LAN (móvil/QR): https://%s%s", ip.String(), *tlsAddr)
-		}
-		if *addr == "" {
-			if err := tlsSrv.ListenAndServeTLS(*tlsCert, *tlsKey); err != nil && err != http.ErrServerClosed {
-				log.Fatalf("error del servidor HTTPS: %v", err)
-			}
-			return
-		}
-		go func() {
-			if err := tlsSrv.ListenAndServeTLS(*tlsCert, *tlsKey); err != nil && err != http.ErrServerClosed {
-				log.Fatalf("error del servidor HTTPS: %v", err)
-			}
-		}()
 	}
 
 	srv := newServer(*addr)
