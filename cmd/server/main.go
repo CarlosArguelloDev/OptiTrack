@@ -75,6 +75,7 @@ func main() {
 
 	// Team Leader, Jefe de Producción y Admin (Pase de Lista, Operadores y Máquinas)
 	mux.Handle("GET /pase-lista", liderOrAbove(dash.ServePaseLista))
+	mux.Handle("GET /pase-lista/exportar", liderOrAbove(dash.ExportPaseListaExcel))
 	mux.Handle("POST /pase-lista/marcar", liderOrAbove(dash.QuickPaseLista))
 	mux.Handle("POST /asignaciones/copiar", liderOrAbove(dash.CopyAsignaciones))
 	mux.Handle("GET /catalogos/operadores", liderOrAbove(cats.ListOperadores))

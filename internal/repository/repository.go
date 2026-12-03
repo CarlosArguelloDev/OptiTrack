@@ -368,6 +368,19 @@ func (r *Repository) SyncPaseListaOperador(ctx context.Context, fecha, turno, su
 	asistencia = strings.TrimSpace(asistencia)
 	tipoFalta = strings.TrimSpace(tipoFalta)
 	switch asistencia {
+	case "", "limpiar":
+		tx, err := r.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("iniciando transacción limpiar pase de lista: %w", err)
+		}
+		defer func() { _ = tx.Rollback() }()
+		if _, err := tx.ExecContext(ctx, `DELETE FROM asignaciones_turno WHERE fecha = ? AND turno = ? AND operador_id = ?;`, fecha, turno, operadorID); err != nil {
+			return fmt.Errorf("limpiando pase de lista: %w", err)
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("confirmando limpieza pase de lista: %w", err)
+		}
+		return nil
 	case "presente":
 		if len(maquinaIDs) == 0 {
 			return fmt.Errorf("selecciona al menos una máquina para marcar Presente")
@@ -632,13 +645,14 @@ func (r *Repository) DeleteAsignacion(ctx context.Context, id int64) error {
 	return nil
 }
 
-// CopyLatestAsignaciones clona las asignaciones del último turno registrado distinto a targetFecha.
+// CopyLatestAsignaciones clona las asignaciones (y su estado de asistencia/falta)
+// del último turno previo registrado anterior a targetFecha.
 // Devuelve la cantidad de líneas insertadas y la fecha de origen.
 func (r *Repository) CopyLatestAsignaciones(ctx context.Context, targetFecha, targetTurno string) (int, string, error) {
 	var srcFecha string
 	const findSrc = `
 SELECT fecha FROM asignaciones_turno
-WHERE turno = ? AND fecha <> ?
+WHERE turno = ? AND fecha < ?
 ORDER BY fecha DESC
 LIMIT 1;`
 	err := r.db.QueryRowContext(ctx, findSrc, targetTurno, targetFecha).Scan(&srcFecha)
@@ -650,16 +664,63 @@ LIMIT 1;`
 	}
 
 	const copySQL = `
-INSERT OR IGNORE INTO asignaciones_turno (fecha, turno, supervisor, operador_id, maquina_id, numero_parte_id)
-SELECT ?, turno, supervisor, operador_id, maquina_id, numero_parte_id
-FROM asignaciones_turno
-WHERE fecha = ? AND turno = ?;`
-	res, err := r.db.ExecContext(ctx, copySQL, targetFecha, srcFecha, targetTurno)
+INSERT OR IGNORE INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id)
+SELECT ?, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id
+FROM asignaciones_turno src
+WHERE src.fecha = ? AND src.turno = ?
+  AND NOT EXISTS (
+    SELECT 1 FROM asignaciones_turno dst
+    WHERE dst.fecha = ? AND dst.turno = ? AND dst.operador_id = src.operador_id
+  );`
+	res, err := r.db.ExecContext(ctx, copySQL, targetFecha, srcFecha, targetTurno, targetFecha, targetTurno)
 	if err != nil {
 		return 0, srcFecha, fmt.Errorf("copiando asignaciones de %s: %w", srcFecha, err)
 	}
 	n, _ := res.RowsAffected()
 	return int(n), srcFecha, nil
+}
+
+// GetAsignacionesPorRango obtiene todas las asignaciones en un rango de fechas [fechaInicio, fechaFin],
+// opcionalmente filtradas por turno (si turno != "" && turno != "todos").
+func (r *Repository) GetAsignacionesPorRango(ctx context.Context, fechaInicio, fechaFin, turno string) ([]models.AsignacionDetalle, error) {
+	q := `
+SELECT
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 480), a.created_at,
+	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
+	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
+	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
+FROM asignaciones_turno a
+JOIN operadores o ON o.id = a.operador_id
+LEFT JOIN maquinas m ON m.id = a.maquina_id
+LEFT JOIN numeros_parte np ON np.id = a.numero_parte_id
+WHERE a.fecha >= ? AND a.fecha <= ?`
+	args := []any{fechaInicio, fechaFin}
+	if turno != "" && turno != "todos" {
+		q += ` AND a.turno = ?`
+		args = append(args, turno)
+	}
+	q += ` ORDER BY a.fecha ASC, a.turno ASC, o.nombre ASC;`
+
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("consultando asignaciones rango (%s..%s): %w", fechaInicio, fechaFin, err)
+	}
+	defer rows.Close()
+
+	var out []models.AsignacionDetalle
+	for rows.Next() {
+		var d models.AsignacionDetalle
+		if err := rows.Scan(
+			&d.ID, &d.Fecha, &d.Turno, &d.Supervisor, &d.Asistencia, &d.TipoFalta, &d.OperadorID, &d.MaquinaID, &d.NumeroParteID, &d.MinutosTrabajados, &d.CreatedAt,
+			&d.OperadorNumero, &d.OperadorNombre, &d.OperadorExpertise, &d.OperadorProdGroup, &d.OperadorShift, &d.OperadorCostCenter, &d.OperadorSeniority, &d.CentroCosto,
+			&d.MaquinaNombre, &d.MaquinaProceso,
+			&d.ParteCodigo, &d.PzHoraEstandar, &d.Cavidades, &d.BrandsHora,
+		); err != nil {
+			return nil, fmt.Errorf("escaneando asignacion rango: %w", err)
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
 // GetMaquinaPorID obtiene una máquina por su ID.

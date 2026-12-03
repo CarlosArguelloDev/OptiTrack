@@ -71,6 +71,8 @@
 
 {{define "pase_lista_row_form.html"}}
 <form id="pase-form-{{.Item.Operador.ID}}"
+      data-asistencia="{{.Item.Asistencia}}"
+      data-initial-maqs="{{joinInt64 .Item.MaquinaIDs}}"
       hx-post="/pase-lista/marcar"
       hx-include="#filtros-pase"
       hx-target="this"
@@ -125,7 +127,8 @@
     <!-- Botones Presente / Falta (ninguno activo si Asistencia == "") -->
     <div class="inline-flex rounded-full bg-slate-100 p-0.5 text-[11px] font-semibold shrink-0">
       <button type="submit" name="asistencia" value="presente"
-              onclick="if(this.closest('form').querySelectorAll('input[name=maquina_id]:checked').length===0){alert('Selecciona al menos una máquina antes de marcar Presente'); return false;}"
+              onclick="return handlePresenteClick(this)"
+              title="{{if eq .Item.Asistencia "presente"}}Clic para quitar asistencia{{else}}Marcar presente{{end}}"
               class="btn-press rounded-full px-2.5 py-0.5 cursor-pointer {{if eq .Item.Asistencia "presente"}}bg-emerald-600 text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">
         ✓ Presente
       </button>
@@ -149,6 +152,12 @@
             class="btn-press h-7 rounded-lg bg-[#E31E24] px-3 text-[11px] font-semibold text-white cursor-pointer">
       Confirmar Falta
     </button>
+    {{if eq .Item.Asistencia "falta"}}
+    <button type="submit" name="asistencia" value="limpiar"
+            class="btn-press h-7 rounded-lg border border-rose-300 bg-white px-2.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">
+      Quitar Falta
+    </button>
+    {{end}}
   </div>
 </form>
 {{end}}

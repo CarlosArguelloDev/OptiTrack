@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,8 @@ import (
 	"optitrack/internal/models"
 	"optitrack/internal/repository"
 	"optitrack/web"
+
+	"github.com/xuri/excelize/v2"
 )
 
 func TestDashboardRenderAndFlow(t *testing.T) {
@@ -322,7 +325,7 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	reqCopy.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	recCopy := httptest.NewRecorder()
 	dash.CopyAsignaciones(recCopy, reqCopy)
-	if recCopy.Code != http.StatusOK || !strings.Contains(recCopy.Body.String(), "Se copiaron 1 líneas") {
+	if recCopy.Code != http.StatusOK || !strings.Contains(recCopy.Body.String(), "Se copiaron 1 registros") {
 		t.Fatalf("CopyAsignaciones falló: code=%d body=%s", recCopy.Code, recCopy.Body.String())
 	}
 
@@ -350,6 +353,141 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		tc.fn(w, r)
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s devolvió %d", tc.url, w.Code)
+		}
+	}
+}
+
+func TestPaseListaCopiarLimpiarYExportarExcel(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	repo := repository.New(conn)
+	ctx := t.Context()
+	if err := repo.UpsertOperador(ctx, conn, models.Operador{
+		NumeroEmpleado: "1001", Nombre: "OPERADOR PRESENTE", ProdGroup: "CK_A", Shift: "A", CostCenter: "Confection",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpsertOperador(ctx, conn, models.Operador{
+		NumeroEmpleado: "1002", Nombre: "OPERADOR FALTA", ProdGroup: "CK_A", Shift: "A", CostCenter: "Confection",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpsertMaquina(ctx, conn, models.Maquina{Nombre: "CK M1", Proceso: "Confection"}); err != nil {
+		t.Fatal(err)
+	}
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatalf("NewDashboardHandler: %v", err)
+	}
+
+	// 1. Marcar Pase de Lista en 2026-10-12: op 1 Presente en CK M1, op 2 Falta (Incapacidad)
+	f1 := url.Values{
+		"fecha": {"2026-10-12"}, "turno": {"1er"}, "operador_id": {"1"},
+		"maquina_id": {"1"}, "asistencia": {"presente"},
+	}
+	r1 := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(f1.Encode()))
+	r1.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r1.Header.Set("HX-Target", "pase-form-1")
+	w1 := httptest.NewRecorder()
+	dash.QuickPaseLista(w1, r1)
+	if w1.Code != http.StatusOK || !strings.Contains(w1.Body.String(), `data-asistencia="presente"`) {
+		t.Fatalf("QuickPaseLista presente falló: code=%d body=%s", w1.Code, w1.Body.String())
+	}
+
+	f2 := url.Values{
+		"fecha": {"2026-10-12"}, "turno": {"1er"}, "operador_id": {"2"},
+		"asistencia": {"falta"}, "tipo_falta": {"Incapacidad"},
+	}
+	r2 := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(f2.Encode()))
+	r2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r2.Header.Set("HX-Target", "pase-form-2")
+	w2 := httptest.NewRecorder()
+	dash.QuickPaseLista(w2, r2)
+	if w2.Code != http.StatusOK || !strings.Contains(w2.Body.String(), `data-asistencia="falta"`) || !strings.Contains(w2.Body.String(), "Quitar Falta") {
+		t.Fatalf("QuickPaseLista falta falló: code=%d body=%s", w2.Code, w2.Body.String())
+	}
+
+	// 2. Copiar turno previo a 2026-10-14 (saltando 2026-10-13 que no tuvo trabajo)
+	copyForm := url.Values{"fecha": {"2026-10-14"}, "turno": {"1er"}}
+	reqCopy := httptest.NewRequest(http.MethodPost, "/asignaciones/copiar", strings.NewReader(copyForm.Encode()))
+	reqCopy.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqCopy.Header.Set("HX-Target", "pase-lista-container")
+	recCopy := httptest.NewRecorder()
+	dash.CopyAsignaciones(recCopy, reqCopy)
+	bodyCopy := recCopy.Body.String()
+	if recCopy.Code != http.StatusOK ||
+		!strings.Contains(bodyCopy, "Se copiaron 2 registros del turno 1er (2026-10-12)") ||
+		!strings.Contains(bodyCopy, `data-asistencia="presente"`) ||
+		!strings.Contains(bodyCopy, `data-asistencia="falta"`) ||
+		!strings.Contains(bodyCopy, "Falta: Incapacidad") {
+		t.Fatalf("CopyAsignaciones en pase-lista falló: code=%d body=%s", recCopy.Code, bodyCopy)
+	}
+
+	// Re-ejecutar copia sobre 2026-10-14 no debe duplicar registros (especialmente falta con maquina_id NULL)
+	reqCopy2 := httptest.NewRequest(http.MethodPost, "/asignaciones/copiar", strings.NewReader(copyForm.Encode()))
+	reqCopy2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqCopy2.Header.Set("HX-Target", "pase-lista-container")
+	recCopy2 := httptest.NewRecorder()
+	dash.CopyAsignaciones(recCopy2, reqCopy2)
+	if recCopy2.Code != http.StatusOK || !strings.Contains(recCopy2.Body.String(), "ya tenían registro en 2026-10-14") {
+		t.Fatalf("CopyAsignaciones idempotente falló: code=%d body=%s", recCopy2.Code, recCopy2.Body.String())
+	}
+
+	// 3. Exportar Excel por rango 2026-10-12..2026-10-14 (3 hojas)
+	reqExp := httptest.NewRequest(http.MethodGet, "/pase-lista/exportar?fecha_inicio=2026-10-12&fecha_fin=2026-10-14&turno=1er", nil)
+	recExp := httptest.NewRecorder()
+	dash.ExportPaseListaExcel(recExp, reqExp)
+	if recExp.Code != http.StatusOK {
+		t.Fatalf("ExportPaseListaExcel status=%d body=%s", recExp.Code, recExp.Body.String())
+	}
+	if ct := recExp.Header().Get("Content-Type"); !strings.Contains(ct, "spreadsheetml.sheet") {
+		t.Fatalf("Content-Type inesperado: %s", ct)
+	}
+	wb, err := excelize.OpenReader(bytes.NewReader(recExp.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("excelize.OpenReader: %v", err)
+	}
+	defer func() { _ = wb.Close() }()
+	sheets := wb.GetSheetList()
+	if len(sheets) != 3 || sheets[0] != "2026-10-12" || sheets[1] != "2026-10-13" || sheets[2] != "2026-10-14" {
+		t.Fatalf("Hojas inesperadas: %v", sheets)
+	}
+	rows14, err := wb.GetRows("2026-10-14")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows14) < 6 {
+		t.Fatalf("Se esperaban >= 6 filas en 2026-10-14, got %d", len(rows14))
+	}
+	if rows14[3][0] != "Nómina" || rows14[3][6] != "Asistencia" {
+		t.Fatalf("Encabezados inesperados en fila 4: %v", rows14[3])
+	}
+	// Operadores ordenados por nombre: OPERADOR FALTA primero, OPERADOR PRESENTE segundo
+	if rows14[4][1] != "OPERADOR FALTA" || rows14[4][6] != "Falta" || rows14[4][7] != "Incapacidad" {
+		t.Fatalf("Fila OPERADOR FALTA inesperada: %v", rows14[4])
+	}
+	if rows14[5][1] != "OPERADOR PRESENTE" || rows14[5][6] != "Presente" || rows14[5][8] != "CK M1" {
+		t.Fatalf("Fila OPERADOR PRESENTE inesperada: %v", rows14[5])
+	}
+
+	// 4. Quitar asistencia y quitar falta en 2026-10-14
+	for _, opID := range []string{"1", "2"} {
+		clrForm := url.Values{"fecha": {"2026-10-14"}, "turno": {"1er"}, "operador_id": {opID}, "asistencia": {"limpiar"}}
+		rc := httptest.NewRequest(http.MethodPost, "/pase-lista/marcar", strings.NewReader(clrForm.Encode()))
+		rc.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rc.Header.Set("HX-Target", "pase-form-"+opID)
+		wc := httptest.NewRecorder()
+		dash.QuickPaseLista(wc, rc)
+		if wc.Code != http.StatusOK || !strings.Contains(wc.Body.String(), "Sin pasar lista") || !strings.Contains(wc.Body.String(), `data-asistencia=""`) {
+			t.Fatalf("Limpiar pase de lista op=%s falló: code=%d body=%s", opID, wc.Code, wc.Body.String())
 		}
 	}
 }

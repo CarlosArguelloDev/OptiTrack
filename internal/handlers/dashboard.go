@@ -61,6 +61,19 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 			}
 			return false
 		},
+		"joinInt64": func(items []int64) string {
+			if len(items) == 0 {
+				return ""
+			}
+			cp := make([]int64, len(items))
+			copy(cp, items)
+			sort.Slice(cp, func(i, j int) bool { return cp[i] < cp[j] })
+			parts := make([]string, len(cp))
+			for i, v := range cp {
+				parts[i] = strconv.FormatInt(v, 10)
+			}
+			return strings.Join(parts, ",")
+		},
 	}
 	tmpl, err := template.New("root").Funcs(funcs).ParseFS(
 		templateFS,
@@ -312,7 +325,7 @@ func (h *DashboardHandler) CreateAsignacion(w http.ResponseWriter, r *http.Reque
 	h.renderMatrix(w, r, f, "Línea asignada al turno.")
 }
 
-// CopyAsignaciones clona las asignaciones del último turno registrado distinto a la fecha actual.
+// CopyAsignaciones clona las asignaciones y el pase de lista del último turno previo registrado.
 func (h *DashboardHandler) CopyAsignaciones(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Formulario inválido", http.StatusBadRequest)
@@ -327,11 +340,15 @@ func (h *DashboardHandler) CopyAsignaciones(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Error copiando turno previo: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	msg := fmt.Sprintf("No se encontró un turno %s previo con asignaciones para copiar.", f.Turno)
+	msg := fmt.Sprintf("No se encontró un turno %s previo con pase de lista para copiar.", f.Turno)
 	if srcFecha != "" {
-		msg = fmt.Sprintf("Se copiaron %d líneas del turno %s (%s).", n, f.Turno, srcFecha)
+		if n == 0 {
+			msg = fmt.Sprintf("Todos los trabajadores del turno %s (%s) ya tenían registro en %s.", f.Turno, srcFecha, f.Fecha)
+		} else {
+			msg = fmt.Sprintf("Se copiaron %d registros del turno %s (%s).", n, f.Turno, srcFecha)
+		}
 	}
-	h.renderMatrix(w, r, f, msg)
+	h.renderTarget(w, r, f, msg)
 }
 
 // DeleteAsignacion elimina una asignación de turno y re-renderiza la matriz.
