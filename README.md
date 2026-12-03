@@ -19,15 +19,13 @@ Plataforma web local para **Optibelt Production México** orientada al monitoreo
 
 ## Roles y control de acceso (RBAC)
 
-| Rol | Usuario inicial | Contraseña | Acceso permitido |
-| :--- | :--- | :--- | :--- |
-| **Operador** | *(Sin login)* | *(No requiere)* | Escaneo QR de máquina (`/paros/maquina/{id}`) para reportar paro. |
-| **Mantenimiento** | `mantto` | `optibelt` | Solo **Paros Técnicos** (`/paros`, `/paros/qrs`) y atención/cierre de paros activos. |
-| **Team Leader** | `lider` | `optibelt` | **Paros Técnicos**, **Pase de Lista**, **Operadores** y **Máquinas**. |
-| **Jefe de Producción** | `jefe` | `optibelt` | Todo (Tablero OEE, Pase de Lista, Paros y Catálogos) excepto Usuarios. |
-| **Administrador** | `admin` | `optibelt` | Acceso total, incluyendo administración de **Usuarios** (`/usuarios`). |
-
-> Las cuentas iniciales se crean automáticamente al arrancar el servidor si la tabla `usuarios` está vacía. Se recomienda cambiar las contraseñas desde `/usuarios` (rol `admin`).
+| Rol | Autenticación | Acceso permitido |
+| :--- | :--- | :--- |
+| **Operador** | Sin login (anónimo) | Escaneo QR de máquina (`/paros/maquina/{id}`) para reportar paro. |
+| **Mantenimiento** | Usuario y contraseña | Solo **Paros Técnicos** (`/paros`, `/paros/qrs`) y atención/cierre de paros activos. |
+| **Team Leader** | Usuario y contraseña | **Paros Técnicos**, **Pase de Lista**, **Operadores** y **Máquinas**. |
+| **Jefe de Producción** | Usuario y contraseña | Todo (Tablero OEE, Pase de Lista, Paros y Catálogos) excepto Usuarios. |
+| **Administrador** | Usuario y contraseña | Acceso total, incluyendo administración de **Usuarios** (`/usuarios`). |
 
 ---
 
