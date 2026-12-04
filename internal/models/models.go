@@ -144,10 +144,12 @@ type KPIsGlobales struct {
 type BloqueGrafica struct {
 	Bloque        string `json:"bloque"`
 	LabelCorto    string `json:"label_corto"`
-	PzOK          int    `json:"pz_ok"`
-	ConfPzOK      int    `json:"conf_pz_ok"`
-	VulkPzOK      int    `json:"vulk_pz_ok"`
-	PzScrap       int    `json:"pz_scrap"`
+	PzOK          int     `json:"pz_ok"`
+	ConfPzOK      int     `json:"conf_pz_ok"`
+	VulkPzOK      int     `json:"vulk_pz_ok"`
+	ConfEfPct     float64 `json:"conf_ef_pct"`
+	VulkEfPct     float64 `json:"vulk_ef_pct"`
+	PzScrap       int     `json:"pz_scrap"`
 	AlturaPct     int    `json:"altura_pct"`
 	ConfAlturaPct int    `json:"conf_altura_pct"`
 	VulkAlturaPct int    `json:"vulk_altura_pct"`

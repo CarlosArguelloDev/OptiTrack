@@ -404,9 +404,16 @@ func (r *Repository) SyncPaseListaOperador(ctx context.Context, fecha, turno, su
 		return fmt.Errorf("limpiando asignaciones previas: %w", err)
 	}
 
-	const ins = `INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id) VALUES (?, ?, ?, ?, ?, ?, ?, NULL);`
+	minTrab := 540
+	if turno == "3er" {
+		minTrab = 360
+	}
+	if asistencia == "falta" {
+		minTrab = 0
+	}
+	const ins = `INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id, minutos_trabajados) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?);`
 	if len(maquinaIDs) == 0 {
-		if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, nil); err != nil {
+		if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, nil, minTrab); err != nil {
 			return fmt.Errorf("registrando falta: %w", err)
 		}
 	} else {
@@ -416,7 +423,7 @@ func (r *Repository) SyncPaseListaOperador(ctx context.Context, fecha, turno, su
 				continue
 			}
 			seen[mid] = true
-			if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, mid); err != nil {
+			if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, mid, minTrab); err != nil {
 				return fmt.Errorf("asignando máquina %d: %w", mid, err)
 			}
 		}

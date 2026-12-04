@@ -97,6 +97,8 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 				return "Atendiendo"
 			case "resuelto":
 				return "Resuelto"
+			case "no_resuelto":
+				return "No Resuelto"
 			default:
 				return estado
 			}
@@ -264,8 +266,8 @@ func (h *DashboardHandler) SetAsignacionMinutos(w http.ResponseWriter, r *http.R
 		return
 	}
 	mins, err := strconv.Atoi(strings.TrimSpace(r.FormValue("minutos_trabajados")))
-	if err != nil || mins < 0 || mins > 480 {
-		http.Error(w, "Los minutos deben estar entre 0 y 480", http.StatusBadRequest)
+	if err != nil || mins < 0 || mins > 540 {
+		http.Error(w, "Los minutos deben estar entre 0 y 540", http.StatusBadRequest)
 		return
 	}
 	if err := h.repo.UpdateAsignacionMinutos(r.Context(), id, mins); err != nil {
@@ -639,6 +641,10 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 	bloqueConfOK := make([]int, len(bloques))
 	bloqueVulkOK := make([]int, len(bloques))
 	bloqueScrap := make([]int, len(bloques))
+	sumConfEf := make([]float64, len(bloques))
+	cntConfEf := make([]int, len(bloques))
+	sumVulkEf := make([]float64, len(bloques))
+	cntVulkEf := make([]int, len(bloques))
 
 	qLower := strings.ToLower(f.Query)
 
@@ -747,7 +753,7 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		if usaConfirmaciones {
 			baseMin := float64(asig.MinutosTrabajados)
 			if baseMin <= 0 {
-				baseMin = 480
+				baseMin = float64(kpi.DuracionTurnoMinutos(f.Turno))
 			}
 			// Durante el turno en curso, se calcula hasta la última confirmación; al finalizar el turno, sobre los minutos asignados (ej. 480).
 			if esTurnoEnCurso(f.Fecha, f.Turno, time.Now()) && confSum.maxElapsedMin > 0 && confSum.maxElapsedMin < baseMin {
@@ -775,8 +781,16 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			bloquePzOK[idx] += c.PzOK
 			if asig.MaquinaProceso == "Vulcanized" {
 				bloqueVulkOK[idx] += c.PzOK
+				if !c.SinDatos {
+					sumVulkEf[idx] += c.ProductividadNeta * 100.0
+					cntVulkEf[idx]++
+				}
 			} else {
 				bloqueConfOK[idx] += c.PzOK
+				if !c.SinDatos {
+					sumConfEf[idx] += c.ProductividadNeta * 100.0
+					cntConfEf[idx]++
+				}
 			}
 			bloqueScrap[idx] += c.PzScrap
 		}
@@ -923,15 +937,22 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 				alt = 8
 			}
 		}
+		var confEf, vulkEf float64
+		if cntConfEf[i] > 0 {
+			confEf = sumConfEf[i] / float64(cntConfEf[i])
+		}
+		if cntVulkEf[i] > 0 {
+			vulkEf = sumVulkEf[i] / float64(cntVulkEf[i])
+		}
 		confAlt, vulkAlt := 0, 0
-		if maxBar > 0 && bloqueConfOK[i] > 0 {
-			confAlt = (bloqueConfOK[i] * 100) / maxBar
+		if confEf > 0 {
+			confAlt = clampBar(confEf)
 			if confAlt < 8 {
 				confAlt = 8
 			}
 		}
-		if maxBar > 0 && bloqueVulkOK[i] > 0 {
-			vulkAlt = (bloqueVulkOK[i] * 100) / maxBar
+		if vulkEf > 0 {
+			vulkAlt = clampBar(vulkEf)
 			if vulkAlt < 8 {
 				vulkAlt = 8
 			}
@@ -942,6 +963,8 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			PzOK:          bloquePzOK[i],
 			ConfPzOK:      bloqueConfOK[i],
 			VulkPzOK:      bloqueVulkOK[i],
+			ConfEfPct:     confEf,
+			VulkEfPct:     vulkEf,
 			PzScrap:       bloqueScrap[i],
 			AlturaPct:     alt,
 			ConfAlturaPct: confAlt,
@@ -1214,15 +1237,17 @@ func esTurnoEnCurso(fecha, turno string, now time.Time) bool {
 		return false
 	}
 	var startHour int
+	var durHours time.Duration = 9
 	switch turno {
 	case "2do":
-		startHour = 14
+		startHour = 15
 	case "3er":
-		startHour = 22
+		startHour = 0
+		durHours = 6
 	default:
 		startHour = 6
 	}
 	shiftStart := time.Date(d.Year(), d.Month(), d.Day(), startHour, 0, 0, 0, time.Local)
-	shiftEnd := shiftStart.Add(8 * time.Hour)
+	shiftEnd := shiftStart.Add(durHours * time.Hour)
 	return !now.Before(shiftStart) && now.Before(shiftEnd)
 }

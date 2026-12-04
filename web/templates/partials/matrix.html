@@ -95,11 +95,11 @@
   </div>
 </section>
 
-<!-- Gráfica de barras por bloque horario (Confection vs Vulcanized) -->
+<!-- Gráfica de barras por bloque horario (Eficiencia Promedio Confection vs Vulcanized) -->
 <section class="card-surface p-5 mb-5 enter-fade">
   <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
     <div>
-      <h2 class="text-sm font-bold text-slate-900">Producción por Bloque Horario ({{.Fecha}} · Turno {{.Turno}})</h2>
+      <h2 class="text-sm font-bold text-slate-900">Eficiencia Promedio por Bloque Horario ({{.Fecha}} · Turno {{.Turno}})</h2>
       <p class="text-[11px] text-slate-500">Total acumulado: <strong class="text-slate-800">{{.KPIsGlobales.TotalPzOK}} pz OK</strong> · {{printf "%.2f" .KPIsGlobales.TotalBrands}} br · OEE Global {{printf "%.1f%%" (mul100 .KPIsGlobales.OEEMedio)}}</p>
     </div>
     <div class="flex items-center gap-2">
@@ -114,21 +114,21 @@
   <div class="h-36 flex items-end gap-3 pt-4 border-b border-slate-100 pb-2 overflow-x-auto">
     {{range .GraficaBloques}}
     <div class="flex-1 min-w-[54px] flex items-end justify-center gap-1.5 h-full group"
-         title="{{.Bloque}} — Confection: {{.ConfPzOK}} pz · Vulcanized: {{.VulkPzOK}} pz">
+         title="{{.Bloque}} — Confection: {{printf "%.1f%%" .ConfEfPct}} ({{.ConfPzOK}} pz) · Vulcanized: {{printf "%.1f%%" .VulkEfPct}} ({{.VulkPzOK}} pz)">
       <!-- Barra Confection -->
-      <div class="flex flex-col items-center justify-end h-full w-5">
+      <div class="flex flex-col items-center justify-end h-full w-6">
         <span class="text-[9px] font-semibold tabular-nums mb-1 text-indigo-600">
-          {{if gt .ConfPzOK 0}}{{.ConfPzOK}}{{end}}
+          {{if gt .ConfEfPct 0.0}}{{printf "%.0f%%" .ConfEfPct}}{{end}}
         </span>
-        <div class="w-full rounded-t-md transition-all duration-300 {{if gt .ConfPzOK 0}}bg-indigo-600 group-hover:bg-indigo-700{{else}}bg-slate-100{{end}}"
+        <div class="w-full rounded-t-md transition-all duration-300 {{if gt .ConfEfPct 0.0}}bg-indigo-600 group-hover:bg-indigo-700{{else}}bg-slate-100{{end}}"
              style="height: {{if gt .ConfAlturaPct 0}}{{.ConfAlturaPct}}%{{else}}4px{{end}};"></div>
       </div>
       <!-- Barra Vulcanized -->
-      <div class="flex flex-col items-center justify-end h-full w-5">
+      <div class="flex flex-col items-center justify-end h-full w-6">
         <span class="text-[9px] font-semibold tabular-nums mb-1 text-orange-600">
-          {{if gt .VulkPzOK 0}}{{.VulkPzOK}}{{end}}
+          {{if gt .VulkEfPct 0.0}}{{printf "%.0f%%" .VulkEfPct}}{{end}}
         </span>
-        <div class="w-full rounded-t-md transition-all duration-300 {{if gt .VulkPzOK 0}}bg-orange-500 group-hover:bg-orange-600{{else}}bg-slate-100{{end}}"
+        <div class="w-full rounded-t-md transition-all duration-300 {{if gt .VulkEfPct 0.0}}bg-orange-500 group-hover:bg-orange-600{{else}}bg-slate-100{{end}}"
              style="height: {{if gt .VulkAlturaPct 0}}{{.VulkAlturaPct}}%{{else}}4px{{end}};"></div>
       </div>
     </div>
@@ -265,14 +265,14 @@
               <input type="number"
                      name="minutos_trabajados"
                      min="0"
-                     max="480"
+                     max="540"
                      value="{{.MinutosTrabajados}}"
                      hx-post="/asignaciones/{{.AsignacionID}}/minutos"
                      hx-include="#filtros-form, [form='filtros-form']"
                      hx-trigger="change"
                      hx-target="#matrix-container"
                      hx-swap="innerHTML"
-                     oninput="if(this.value!==''&&Number(this.value)>480)this.value=480; if(this.value!==''&&Number(this.value)<0)this.value=0;"
+                     oninput="if(this.value!==''&&Number(this.value)>540)this.value=540; if(this.value!==''&&Number(this.value)<0)this.value=0;"
                      class="h-7 w-16 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold tabular-nums text-slate-800 focus:border-indigo-600 focus:outline-none" />
               {{if gt .MinutosParo 0}}
               <span class="text-xs font-bold tabular-nums text-rose-600" title="Minutos descontados por paros">-{{.MinutosParo}}m</span>

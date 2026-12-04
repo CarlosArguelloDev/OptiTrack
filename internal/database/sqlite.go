@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS paros_maquina (
 	asignacion_id INTEGER,
 	operador_nombre TEXT NOT NULL DEFAULT '',
 	operador_num_empleado TEXT NOT NULL DEFAULT '',
-	estado TEXT NOT NULL DEFAULT 'reportado' CHECK (estado IN ('reportado', 'en_atencion', 'resuelto')),
+	estado TEXT NOT NULL DEFAULT 'reportado' CHECK (estado IN ('reportado', 'en_atencion', 'resuelto', 'no_resuelto')),
 	categoria_paro TEXT NOT NULL DEFAULT '',
 	porcentaje_funcionamiento INTEGER NOT NULL DEFAULT 0 CHECK (porcentaje_funcionamiento IN (0, 25, 50, 75, 100)),
 	hora_inicio TEXT NOT NULL,
@@ -257,7 +257,7 @@ PRAGMA foreign_keys = ON;`
 
 	var parosDDL string
 	if err := conn.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='paros_maquina';`).Scan(&parosDDL); err == nil {
-		if !strings.Contains(parosDDL, "(0, 25") {
+		if !strings.Contains(parosDDL, "(0, 25") || !strings.Contains(parosDDL, "'no_resuelto'") {
 			const script = `
 PRAGMA foreign_keys = OFF;
 BEGIN TRANSACTION;
@@ -269,7 +269,7 @@ CREATE TABLE paros_maquina_new (
 	asignacion_id INTEGER,
 	operador_nombre TEXT NOT NULL DEFAULT '',
 	operador_num_empleado TEXT NOT NULL DEFAULT '',
-	estado TEXT NOT NULL DEFAULT 'reportado' CHECK (estado IN ('reportado', 'en_atencion', 'resuelto')),
+	estado TEXT NOT NULL DEFAULT 'reportado' CHECK (estado IN ('reportado', 'en_atencion', 'resuelto', 'no_resuelto')),
 	categoria_paro TEXT NOT NULL DEFAULT '',
 	porcentaje_funcionamiento INTEGER NOT NULL DEFAULT 0 CHECK (porcentaje_funcionamiento IN (0, 25, 50, 75, 100)),
 	hora_inicio TEXT NOT NULL,

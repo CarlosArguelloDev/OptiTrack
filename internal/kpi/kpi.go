@@ -223,14 +223,23 @@ func parseHHMM(s string) (int, error) {
 	return h*60 + m, nil
 }
 
-// BloquesTurno genera los bloques horarios de 8 horas para 1er (06-14), 2do (14-22) o 3er (22-06).
+// DuracionTurnoMinutos devuelve la duración estándar en minutos del turno:
+// 1er (06-15) = 540, 2do (15-00) = 540, 3er (00-06) = 360.
+func DuracionTurnoMinutos(turno string) int {
+	if turno == "3er" {
+		return 6 * 60
+	}
+	return 9 * 60
+}
+
+// BloquesTurno genera los bloques horarios para 1er (06-15, 9h), 2do (15-00, 9h) o 3er (00-06, 6h).
 func BloquesTurno(turno string, granularidad string) []string {
 	var startHour int
 	switch turno {
 	case "2do":
-		startHour = 14
+		startHour = 15
 	case "3er":
-		startHour = 22
+		startHour = 0
 	default:
 		startHour = 6
 	}
@@ -240,7 +249,7 @@ func BloquesTurno(turno string, granularidad string) []string {
 		stepMin = 30
 	}
 
-	totalMin := 8 * 60
+	totalMin := DuracionTurnoMinutos(turno)
 	bloques := make([]string, 0, totalMin/stepMin)
 	startTotal := startHour * 60
 
@@ -253,7 +262,7 @@ func BloquesTurno(turno string, granularidad string) []string {
 }
 
 // MinutosDesdeInicioTurno calcula los minutos transcurridos desde el inicio del turno
-// (1er=06:00, 2do=14:00, 3er=22:00) hasta horaLocal ("HH:MM" o "HH:MM:SS"), acotados a [1, 480].
+// (1er=06:00, 2do=15:00, 3er=00:00) hasta horaLocal ("HH:MM" o "HH:MM:SS"), acotados a [1, duracionTurno].
 func MinutosDesdeInicioTurno(turno, horaLocal string) float64 {
 	parts := strings.Split(strings.TrimSpace(horaLocal), ":")
 	if len(parts) < 2 {
@@ -274,9 +283,9 @@ func MinutosDesdeInicioTurno(turno, horaLocal string) float64 {
 	var startHour int
 	switch turno {
 	case "2do":
-		startHour = 14
+		startHour = 15
 	case "3er":
-		startHour = 22
+		startHour = 0
 	default:
 		startHour = 6
 	}
@@ -289,8 +298,9 @@ func MinutosDesdeInicioTurno(turno, horaLocal string) float64 {
 	if diff < 1 {
 		diff = 1
 	}
-	if diff > 480 {
-		diff = 480
+	maxMin := float64(DuracionTurnoMinutos(turno))
+	if diff > maxMin {
+		diff = maxMin
 	}
 	return diff
 }

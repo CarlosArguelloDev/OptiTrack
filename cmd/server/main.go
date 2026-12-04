@@ -67,6 +67,7 @@ func main() {
 	// Mantenimiento, Team Leader, Jefe de Producción y Admin
 	mux.Handle("GET /paros", manttoOrAbove(paros.ServeParos))
 	mux.Handle("GET /paros/qrs", manttoOrAbove(paros.ServeMaquinasQRs))
+	mux.Handle("POST /paros/abrir", manttoOrAbove(paros.AbrirParoManual))
 	mux.Handle("POST /paros/{id}/cerrar", manttoOrAbove(paros.CerrarParo))
 	mux.Handle("DELETE /paros/{id}", manttoOrAbove(paros.EliminarParo))
 

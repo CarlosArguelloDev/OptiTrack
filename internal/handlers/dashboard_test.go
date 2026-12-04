@@ -228,14 +228,14 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	if recMin.Code != http.StatusOK {
 		t.Fatalf("SetAsignacionMinutos(240) falló: code=%d body=%s", recMin.Code, recMin.Body.String())
 	}
-	badMinForm := url.Values{"minutos_trabajados": {"500"}}
+	badMinForm := url.Values{"minutos_trabajados": {"600"}}
 	reqBadMin := httptest.NewRequest(http.MethodPost, "/asignaciones/"+strconv.FormatInt(asigID, 10)+"/minutos", strings.NewReader(badMinForm.Encode()))
 	reqBadMin.SetPathValue("id", strconv.FormatInt(asigID, 10))
 	reqBadMin.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	recBadMin := httptest.NewRecorder()
 	dash.SetAsignacionMinutos(recBadMin, reqBadMin)
 	if recBadMin.Code != http.StatusBadRequest {
-		t.Fatalf("SetAsignacionMinutos(500) debería devolver 400, obtenido %d", recBadMin.Code)
+		t.Fatalf("SetAsignacionMinutos(600) debería devolver 400, obtenido %d", recBadMin.Code)
 	}
 
 	// 3b. Cambiar expertise directo a 80% y validar que falta requiere tipo_falta

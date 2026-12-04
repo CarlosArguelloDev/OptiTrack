@@ -420,3 +420,62 @@ func TestCerrarParoPorcentajeFuncionamiento(t *testing.T) {
 		}
 	}
 }
+
+func TestAbrirParoManualYRolloverTurno(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+
+	repo := repository.New(conn)
+	if err := repo.CreateOperador(t.Context(), models.Operador{NumeroEmpleado: "32600011", Nombre: "OP ROLLOVER"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CreateMaquina(t.Context(), models.Maquina{Nombre: "CK UBS1", Proceso: "Confection"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SyncPaseListaOperador(t.Context(), "2026-12-03", "1er", "", "presente", "", 1, []int64{1}); err != nil {
+		t.Fatal(err)
+	}
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paros := NewParosHandler(repo, dash.Templates())
+
+	// 1. AbrirParoManual abre paro en 'reportado' y redirige con ?nuevo=1
+	form := url.Values{"maquina_id": {"1"}, "fecha": {"2026-12-03"}, "turno": {"1er"}}
+	reqOpen := httptest.NewRequest(http.MethodPost, "/paros/abrir", strings.NewReader(form.Encode()))
+	reqOpen.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recOpen := httptest.NewRecorder()
+	paros.AbrirParoManual(recOpen, reqOpen)
+	if recOpen.Code != http.StatusSeeOther || !strings.Contains(recOpen.Header().Get("Location"), "/paros/maquina/1") {
+		t.Fatalf("AbrirParoManual falló: code=%d loc=%s", recOpen.Code, recOpen.Header().Get("Location"))
+	}
+
+	// Ajustar hora_inicio a 14:40:00 con 50% funcionamiento (20 min hasta cierre de 1er turno 15:00 => 10 min efectivos)
+	if _, err := conn.Exec(`UPDATE paros_maquina SET hora_inicio = '2026-12-03 14:40:00', porcentaje_funcionamiento = 50 WHERE id = 1;`); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Rollover a las 15:05:00 -> marca ID 1 como 'no_resuelto' con 10 min y abre ID 2 en 2do turno sin operador
+	nowAfter := time.Date(2026, 12, 3, 15, 5, 0, 0, time.Local)
+	if err := paros.RolloverParosVencidos(t.Context(), nowAfter); err != nil {
+		t.Fatalf("RolloverParosVencidos: %v", err)
+	}
+
+	p1, err := repo.GetParoMaquinaPorID(t.Context(), 1)
+	if err != nil || p1.Estado != "no_resuelto" || p1.Minutos != 10 || p1.HoraFin != "2026-12-03 15:00:00" {
+		t.Fatalf("paro 1 esperado no_resuelto con 10m al 15:00, got %+v err=%v", p1, err)
+	}
+
+	p2, err := repo.GetParoActivoPorMaquina(t.Context(), 1)
+	if err != nil || p2 == nil || p2.Turno != "2do" || p2.Fecha != "2026-12-03" || p2.OperadorNombre != "" || p2.HoraInicio != "2026-12-03 15:00:00" {
+		t.Fatalf("paro 2 rollover esperado en 2do turno sin operador, got %+v err=%v", p2, err)
+	}
+}

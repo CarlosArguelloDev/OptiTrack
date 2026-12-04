@@ -28,9 +28,9 @@
                    class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none" />
             <select name="turno"
                     class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
-              <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–14)</option>
-              <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (14–22)</option>
-              <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (22–06)</option>
+              <option value="1er" {{if eq .Turno "1er"}}selected{{end}}>1er Turno (06–15)</option>
+              <option value="2do" {{if eq .Turno "2do"}}selected{{end}}>2do Turno (15–00)</option>
+              <option value="3er" {{if eq .Turno "3er"}}selected{{end}}>3er Turno (00–06)</option>
             </select>
             <select name="maquina_id"
                     class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
@@ -55,19 +55,20 @@
             <div class="text-[11px] text-slate-500">Escanea el código QR de la máquina o selecciónala manualmente aquí.</div>
           </div>
         </div>
-        <div class="flex items-center gap-2 w-full sm:w-auto">
-          <select id="quick-maq-select" class="h-9 flex-1 sm:w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700">
+        <form method="POST" action="/paros/abrir" hx-boost="false" class="flex items-center gap-2 w-full sm:w-auto">
+          <input type="hidden" name="fecha" value="{{.Fecha}}" />
+          <input type="hidden" name="turno" value="{{.Turno}}" />
+          <select name="maquina_id" required class="h-9 flex-1 sm:w-56 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700">
             <option value="">Selecciona una máquina…</option>
             {{range .Maquinas}}
             <option value="{{.ID}}">{{.Nombre}} — {{.Proceso}}</option>
             {{end}}
           </select>
-          <button type="button"
-                  onclick="const id=document.getElementById('quick-maq-select').value; if(!id){alert('Selecciona una máquina');return;} window.location.href='/paros/maquina/'+id;"
+          <button type="submit"
                   class="btn-press h-9 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-[#005596] cursor-pointer shrink-0">
             Registrar Paro
           </button>
-        </div>
+        </form>
       </section>
 
       <div id="paros-list-container"
@@ -79,36 +80,6 @@
       </div>
     </main>
   </div>
-  <script>
-    (function () {
-      function parseLocalTimestamp(ts) {
-        if (!ts) return null;
-        const m = ts.trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
-        if (!m) return null;
-        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
-      }
-      function updateParoTimers() {
-        const now = Date.now();
-        document.querySelectorAll('.paro-live-timer[data-start]').forEach(el => {
-          const dt = parseLocalTimestamp(el.dataset.start);
-          if (!dt) return;
-          const sec = Math.max(0, Math.floor((now - dt.getTime()) / 1000));
-          const h = Math.floor(sec / 3600);
-          const m = Math.floor((sec % 3600) / 60);
-          const s = sec % 60;
-          const pad = n => String(n).padStart(2, '0');
-          el.textContent = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-        });
-      }
-      if (window._paroTimerInterval) clearInterval(window._paroTimerInterval);
-      updateParoTimers();
-      window._paroTimerInterval = setInterval(updateParoTimers, 1000);
-      if (!window._paroTimerSwapBound) {
-        window._paroTimerSwapBound = true;
-        document.addEventListener('htmx:afterSwap', updateParoTimers);
-      }
-    })();
-  </script>
   {{template "mobile_nav.html" (navCtx "paros" .CurrentUser)}}
 </body>
 </html>

@@ -35,6 +35,7 @@
   <div class="card-surface p-3.5 space-y-2 border-l-4
     {{if eq .Estado "reportado"}}border-l-[#E31E24] bg-rose-50/50
     {{else if eq .Estado "en_atencion"}}border-l-amber-500 bg-amber-50/50
+    {{else if eq .Estado "no_resuelto"}}border-l-slate-400 bg-slate-50/70
     {{else}}border-l-emerald-500{{end}}">
     <div class="flex items-start justify-between gap-2">
       <div>
@@ -43,8 +44,9 @@
           <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase
             {{if eq .Estado "reportado"}}bg-rose-100 text-[#E31E24]
             {{else if eq .Estado "en_atencion"}}bg-amber-100 text-amber-800
+            {{else if eq .Estado "no_resuelto"}}bg-slate-200 text-slate-700
             {{else}}bg-emerald-100 text-emerald-700{{end}}">
-            <span class="h-1.5 w-1.5 rounded-full {{if eq .Estado "reportado"}}bg-[#E31E24] animate-pulse{{else if eq .Estado "en_atencion"}}bg-amber-500 animate-pulse{{else}}bg-emerald-600{{end}}"></span>
+            <span class="h-1.5 w-1.5 rounded-full {{if eq .Estado "reportado"}}bg-[#E31E24] animate-pulse{{else if eq .Estado "en_atencion"}}bg-amber-500 animate-pulse{{else if eq .Estado "no_resuelto"}}bg-slate-500{{else}}bg-emerald-600{{end}}"></span>
             {{estadoLabel .Estado}}
           </span>
         </div>
@@ -111,13 +113,15 @@
         <tr class="border-l-4 transition-colors
           {{if eq .Estado "reportado"}}border-l-[#E31E24] bg-rose-50/60 hover:bg-rose-50
           {{else if eq .Estado "en_atencion"}}border-l-amber-500 bg-amber-50/60 hover:bg-amber-50
+          {{else if eq .Estado "no_resuelto"}}border-l-slate-400 bg-slate-50/70 hover:bg-slate-100/70
           {{else}}border-l-emerald-500 bg-white hover:bg-slate-50/70{{end}}">
           <td class="px-3.5 py-2.5 whitespace-nowrap">
             <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase
               {{if eq .Estado "reportado"}}bg-rose-100 text-[#E31E24]
               {{else if eq .Estado "en_atencion"}}bg-amber-100 text-amber-800
+              {{else if eq .Estado "no_resuelto"}}bg-slate-200 text-slate-700
               {{else}}bg-emerald-100 text-emerald-700{{end}}">
-              <span class="h-1.5 w-1.5 rounded-full {{if eq .Estado "reportado"}}bg-[#E31E24] animate-pulse{{else if eq .Estado "en_atencion"}}bg-amber-500 animate-pulse{{else}}bg-emerald-600{{end}}"></span>
+              <span class="h-1.5 w-1.5 rounded-full {{if eq .Estado "reportado"}}bg-[#E31E24] animate-pulse{{else if eq .Estado "en_atencion"}}bg-amber-500 animate-pulse{{else if eq .Estado "no_resuelto"}}bg-slate-500{{else}}bg-emerald-600{{end}}"></span>
               {{estadoLabel .Estado}}
             </span>
           </td>

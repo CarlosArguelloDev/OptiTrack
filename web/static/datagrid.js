@@ -424,8 +424,32 @@
     document.querySelectorAll('.dg-popover').forEach((el) => el.classList.add('hidden'));
   };
 
+  function parseLocalTimestamp(ts) {
+    if (!ts) return null;
+    const m = ts.trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
+  }
+
+  function updateParoTimers() {
+    const timers = document.querySelectorAll('.paro-live-timer[data-start]');
+    if (!timers.length) return;
+    const now = Date.now();
+    timers.forEach((el) => {
+      const dt = parseLocalTimestamp(el.dataset.start);
+      if (!dt) return;
+      const sec = Math.max(0, Math.floor((now - dt.getTime()) / 1000));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      el.textContent = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    });
+  }
+
   function initAll() {
     document.querySelectorAll('[data-dg]').forEach(initGrid);
+    updateParoTimers();
   }
 
   document.addEventListener('click', (e) => {
@@ -439,6 +463,9 @@
 
   document.addEventListener('DOMContentLoaded', initAll);
   document.addEventListener('htmx:afterSwap', initAll);
+  document.addEventListener('htmx:afterSettle', updateParoTimers);
+  if (window._paroTimerInterval) clearInterval(window._paroTimerInterval);
+  window._paroTimerInterval = setInterval(updateParoTimers, 1000);
   window.addEventListener('resize', () => {
     document.querySelectorAll('[data-dg] table').forEach(applyPinnedOffsets);
   });

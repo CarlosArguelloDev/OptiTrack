@@ -57,13 +57,110 @@ type paroMaquinaViewData struct {
 func turnoActual(now time.Time) string {
 	h := now.Hour()
 	switch {
-	case h >= 6 && h < 14:
+	case h >= 6 && h < 15:
 		return "1er"
-	case h >= 14 && h < 22:
+	case h >= 15:
 		return "2do"
 	default:
 		return "3er"
 	}
+}
+
+func turnoWindow(fecha, turno string) (start, end time.Time, nextFecha, nextTurno string, ok bool) {
+	d, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(fecha), time.Local)
+	if err != nil {
+		return time.Time{}, time.Time{}, "", "", false
+	}
+	switch turno {
+	case "1er":
+		start = time.Date(d.Year(), d.Month(), d.Day(), 6, 0, 0, 0, time.Local)
+		end = start.Add(9 * time.Hour)
+		nextFecha = fecha
+		nextTurno = "2do"
+	case "2do":
+		start = time.Date(d.Year(), d.Month(), d.Day(), 15, 0, 0, 0, time.Local)
+		end = start.Add(9 * time.Hour)
+		nextFecha = end.Format("2006-01-02")
+		nextTurno = "3er"
+	case "3er":
+		start = time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local)
+		end = start.Add(6 * time.Hour)
+		nextFecha = fecha
+		nextTurno = "1er"
+	default:
+		return time.Time{}, time.Time{}, "", "", false
+	}
+	return start, end, nextFecha, nextTurno, true
+}
+
+// RolloverParosVencidos cierra como 'no_resuelto' los paros abiertos cuyo turno ya terminó,
+// descuenta solo los minutos hasta el fin de turno (ajustados por %) y abre un paro nuevo
+// sin operador para el siguiente turno.
+func (h *ParosHandler) RolloverParosVencidos(ctx context.Context, now time.Time) error {
+	abiertos, err := h.repo.ListParosAbiertos(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range abiertos {
+		shiftStart, shiftEnd, nextFecha, nextTurno, ok := turnoWindow(p.Fecha, p.Turno)
+		if !ok || now.Before(shiftEnd) {
+			continue
+		}
+		startTime, err := time.ParseInLocation("2006-01-02 15:04:05", p.HoraInicio, time.Local)
+		if err != nil {
+			startTime = shiftStart
+		}
+		if startTime.Before(shiftStart) {
+			startTime = shiftStart
+		}
+		rawMin := int(math.Round(shiftEnd.Sub(startTime).Minutes()))
+		if rawMin < 0 {
+			rawMin = 0
+		}
+		maxTurnMin := kpi.DuracionTurnoMinutos(p.Turno)
+		if rawMin > maxTurnMin {
+			rawMin = maxTurnMin
+		}
+		effMin := int(math.Round(float64(rawMin) * float64(100-p.PorcentajeFuncionamiento) / 100.0))
+		if effMin < 0 {
+			effMin = 0
+		}
+		endStr := shiftEnd.Format("2006-01-02 15:04:05")
+		if err := h.repo.MarcarParoNoResuelto(ctx, p.ID, endStr, effMin); err != nil {
+			return err
+		}
+		if p.AsignacionID > 0 && effMin > 0 {
+			cat := strings.TrimSpace(p.CategoriaParo)
+			if cat == "" {
+				cat = "Ajustes de Maquina"
+			}
+			_ = h.repo.InsertRegistroParo(ctx, models.RegistroParo{
+				AsignacionID:  p.AsignacionID,
+				BloqueHorario: bloqueActual(shiftEnd.Add(-1*time.Minute), p.Turno),
+				CategoriaParo: cat,
+				EsJustificado: kpi.EsParoJustificado(cat),
+				Minutos:       effMin,
+				Comentarios:   "Paro no resuelto al cierre de turno",
+			})
+		}
+
+		// Abrir continuación en el siguiente turno (sin operador asignado), evitando duplicados.
+		if active, _ := h.repo.GetParoActivoPorMaquina(ctx, p.MaquinaID); active == nil {
+			_, _ = h.repo.CreateParoMaquina(ctx, models.ParoMaquina{
+				Fecha:                    nextFecha,
+				Turno:                    nextTurno,
+				MaquinaID:                p.MaquinaID,
+				AsignacionID:             0,
+				OperadorNombre:           "",
+				OperadorNumEmpleado:      "",
+				Estado:                   "reportado",
+				CategoriaParo:            p.CategoriaParo,
+				PorcentajeFuncionamiento: p.PorcentajeFuncionamiento,
+				HoraInicio:               endStr,
+			})
+		}
+	}
+	return nil
 }
 
 func bloqueActual(now time.Time, turno string) string {
@@ -181,6 +278,7 @@ func (h *ParosHandler) buildParoMaquinaViewData(ctx context.Context, user *model
 
 // ServeParos renderiza el tablero de paros técnicos (solo Mantenimiento o Líder).
 func (h *ParosHandler) ServeParos(w http.ResponseWriter, r *http.Request) {
+	_ = h.RolloverParosVencidos(r.Context(), time.Now())
 	fecha, turno := h.parseFechaTurno(r)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	maqID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("maquina_id")), 10, 64)
@@ -207,6 +305,7 @@ func (h *ParosHandler) ServeParos(w http.ResponseWriter, r *http.Request) {
 // - Operador (sin login): abre paro automático ('reportado') con hora actual si no existe uno activo.
 // - Mantenimiento / Líder: NO abre paro si está operando; si está 'reportado', pasa automáticamente a 'en_atencion'.
 func (h *ParosHandler) ServeParoMaquina(w http.ResponseWriter, r *http.Request) {
+	_ = h.RolloverParosVencidos(r.Context(), time.Now())
 	maqID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || maqID <= 0 {
 		http.Error(w, "ID de máquina inválido", http.StatusBadRequest)
@@ -268,8 +367,8 @@ func (h *ParosHandler) ServeParoMaquina(w http.ResponseWriter, r *http.Request) 
 			flash = "Paro iniciado automáticamente a las " + now.Format("15:04:05") + "."
 		}
 	} else {
-		// Mantenimiento o Líder: si está en 'reportado', registrar inicio de atención automáticamente.
-		if paro != nil && paro.Estado == "reportado" {
+		// Mantenimiento o Líder: si está en 'reportado' (y no viene de apertura manual ?nuevo=1), iniciar atención.
+		if paro != nil && paro.Estado == "reportado" && r.URL.Query().Get("nuevo") != "1" {
 			if err := h.repo.IniciarAtencionParo(r.Context(), paro.ID, nowStr, user.Nombre, user.Rol); err != nil {
 				http.Error(w, "Error iniciando atención: "+err.Error(), http.StatusInternalServerError)
 				return
@@ -291,6 +390,63 @@ func (h *ParosHandler) ServeParoMaquina(w http.ResponseWriter, r *http.Request) 
 	if err := h.tmpl.ExecuteTemplate(w, "paro_maquina.html", data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+// AbrirParoManual permite a Mantenimiento, Líder, Jefe o Admin abrir un paro técnico desde el botón Registrar Paro.
+func (h *ParosHandler) AbrirParoManual(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Formulario inválido", http.StatusBadRequest)
+		return
+	}
+	maqID, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("maquina_id")), 10, 64)
+	if err != nil || maqID <= 0 {
+		http.Error(w, "Selecciona una máquina válida", http.StatusBadRequest)
+		return
+	}
+	if _, err := h.repo.GetMaquinaPorID(r.Context(), maqID); err != nil {
+		http.Error(w, "Máquina no encontrada", http.StatusNotFound)
+		return
+	}
+
+	_ = h.RolloverParosVencidos(r.Context(), time.Now())
+	fecha, turno := h.parseFechaTurno(r)
+	paro, err := h.repo.GetParoActivoPorMaquina(r.Context(), maqID)
+	if err != nil {
+		http.Error(w, "Error consultando paro activo: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if paro == nil {
+		var asigID int64
+		var opNombre, opNum string
+		if asigs, err := h.repo.GetAsignacionesConDetalles(r.Context(), fecha, turno); err == nil {
+			for _, a := range asigs {
+				if a.MaquinaID == maqID {
+					asigID = a.ID
+					opNombre = a.OperadorNombre
+					opNum = a.OperadorNumero
+					break
+				}
+			}
+		}
+		nowStr := time.Now().Format("2006-01-02 15:04:05")
+		if _, err := h.repo.CreateParoMaquina(r.Context(), models.ParoMaquina{
+			Fecha:                    fecha,
+			Turno:                    turno,
+			MaquinaID:                maqID,
+			AsignacionID:             asigID,
+			OperadorNombre:           opNombre,
+			OperadorNumEmpleado:      opNum,
+			Estado:                   "reportado",
+			PorcentajeFuncionamiento: 0,
+			HoraInicio:               nowStr,
+		}); err != nil {
+			http.Error(w, "Error abriendo paro técnico: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/paros/maquina/%d?fecha=%s&turno=%s&nuevo=1", maqID, fecha, turno), http.StatusSeeOther)
 }
 
 // ActualizarParoOperador guarda el tipo de paro y % de funcionamiento (25/50/75/100) en un paro activo.

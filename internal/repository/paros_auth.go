@@ -286,3 +286,37 @@ func (r *Repository) DeleteParoMaquina(ctx context.Context, id int64) error {
 	}
 	return nil
 }
+
+// ListParosAbiertos devuelve todos los paros en estado 'reportado' o 'en_atencion'.
+func (r *Repository) ListParosAbiertos(ctx context.Context) ([]models.ParoMaquina, error) {
+	q := selectParoMaquinaCols + ` WHERE pm.estado IN ('reportado', 'en_atencion') ORDER BY pm.id ASC;`
+	rows, err := r.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("listando paros abiertos: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.ParoMaquina
+	for rows.Next() {
+		p, err := scanParoMaquina(rows.Scan)
+		if err != nil {
+			return nil, fmt.Errorf("escaneando paro abierto: %w", err)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// MarcarParoNoResuelto cierra un paro al fin de turno como 'no_resuelto' con los minutos efectivos del turno.
+func (r *Repository) MarcarParoNoResuelto(ctx context.Context, id int64, horaFin string, minutos int) error {
+	const q = `
+UPDATE paros_maquina SET
+	estado = 'no_resuelto',
+	hora_fin = ?,
+	minutos = ?
+WHERE id = ?;`
+	if _, err := r.db.ExecContext(ctx, q, horaFin, minutos, id); err != nil {
+		return fmt.Errorf("marcando paro no_resuelto %d: %w", id, err)
+	}
+	return nil
+}

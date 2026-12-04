@@ -88,12 +88,12 @@ func TestDuracionBloqueHorasYBloquesTurno(t *testing.T) {
 	}
 
 	b1 := BloquesTurno("1er", "60m")
-	if len(b1) != 8 || b1[0] != "06:00-07:00" || b1[7] != "13:00-14:00" {
+	if len(b1) != 9 || b1[0] != "06:00-07:00" || b1[8] != "14:00-15:00" {
 		t.Fatalf("bloques 1er 60m inesperados: %v", b1)
 	}
 
 	b3 := BloquesTurno("3er", "30m")
-	if len(b3) != 16 || b3[0] != "22:00-22:30" || b3[15] != "05:30-06:00" {
+	if len(b3) != 12 || b3[0] != "00:00-00:30" || b3[11] != "05:30-06:00" {
 		t.Fatalf("bloques 3er 30m inesperados: %v", b3)
 	}
 }
@@ -117,8 +117,8 @@ func TestConfirmacionesKPIs(t *testing.T) {
 	if got := MinutosDesdeInicioTurno("1er", "09:30:00"); !almostEqual(got, 210, 1e-6) {
 		t.Fatalf("MinutosDesdeInicioTurno 1er 09:30 = %v, esperado 210", got)
 	}
-	if got := MinutosDesdeInicioTurno("3er", "02:30:00"); !almostEqual(got, 270, 1e-6) {
-		t.Fatalf("MinutosDesdeInicioTurno 3er 02:30 = %v, esperado 270", got)
+	if got := MinutosDesdeInicioTurno("3er", "02:30:00"); !almostEqual(got, 150, 1e-6) {
+		t.Fatalf("MinutosDesdeInicioTurno 3er 02:30 = %v, esperado 150", got)
 	}
 
 	// 180 min reales, 20 min paro justificado -> neto 160 min; 144 min ganados -> 90%
