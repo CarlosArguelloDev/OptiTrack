@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -564,6 +565,62 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 	if err != nil {
 		return models.DashboardData{}, err
 	}
+	confirmaciones, err := h.repo.GetConfirmacionesPorFechaTurno(ctx, f.Fecha, f.Turno)
+	if err != nil {
+		return models.DashboardData{}, err
+	}
+
+	type opProcKey struct {
+		opNum   string
+		proceso string
+	}
+	type confBlockAcc struct {
+		pzOK    int
+		pzScrap int
+		brands  float64
+		minEst  float64
+	}
+	type confOpSummary struct {
+		porBloque     map[string]*confBlockAcc
+		totalMinEst   float64
+		maxElapsedMin float64
+	}
+
+	maquinasPorOpProc := make(map[opProcKey]int)
+	for _, a := range asignaciones {
+		if a.MaquinaID > 0 && a.Asistencia == "presente" {
+			maquinasPorOpProc[opProcKey{a.OperadorNumero, a.MaquinaProceso}]++
+		}
+	}
+
+	confPorOpProc := make(map[opProcKey]*confOpSummary)
+	for _, c := range confirmaciones {
+		k := opProcKey{c.OperadorNumero, c.Proceso}
+		sum := confPorOpProc[k]
+		if sum == nil {
+			sum = &confOpSummary{porBloque: make(map[string]*confBlockAcc)}
+			confPorOpProc[k] = sum
+		}
+		blk := c.BloqueHorario
+		if f.Granularidad == "30m" {
+			if derived := bloque30mFromHora(c.HoraLocal); derived != "" {
+				blk = derived
+			}
+		}
+		ba := sum.porBloque[blk]
+		if ba == nil {
+			ba = &confBlockAcc{}
+			sum.porBloque[blk] = ba
+		}
+		ba.pzOK += c.PzOK
+		ba.pzScrap += c.PzScrap
+		ba.brands += c.Brands
+		ba.minEst += c.MinutosEstandar
+		sum.totalMinEst += c.MinutosEstandar
+		if el := kpi.MinutosDesdeInicioTurno(f.Turno, c.HoraLocal); el > sum.maxElapsedMin {
+			sum.maxElapsedMin = el
+		}
+	}
 
 	filas := make([]models.FilaMatriz, 0, len(asignaciones))
 	var globales models.KPIsGlobales
@@ -639,8 +696,32 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 		var horasConDatos float64
 		var filaTieneDatos bool
 
+		confSum := confPorOpProc[opProcKey{asig.OperadorNumero, asig.MaquinaProceso}]
+		nMaqOp := maquinasPorOpProc[opProcKey{asig.OperadorNumero, asig.MaquinaProceso}]
+		if nMaqOp < 1 {
+			nMaqOp = 1
+		}
+		usaConfirmaciones := confSum != nil && asig.Asistencia == "presente"
+
 		for _, b := range bloques {
 			celda := calcularCelda(asig, b, prodMap[asig.ID], paroMap[asig.ID])
+			if usaConfirmaciones {
+				if ba := confSum.porBloque[b]; ba != nil {
+					div := float64(nMaqOp)
+					celda.PzOK = int(math.Round(float64(ba.pzOK) / div))
+					celda.PzScrap = int(math.Round(float64(ba.pzScrap) / div))
+					celda.Brands = ba.brands / div
+					celda.SinDatos = false
+					if dur, err := kpi.DuracionBloqueHoras(b); err == nil && dur > 0 {
+						minBloque := dur * 60.0
+						minGanadosBloque := ba.minEst / div
+						tiempoRealBloque := minBloque / div
+						celda.ProductividadNeta = kpi.CalcularEficienciaConfirmaciones(minGanadosBloque, tiempoRealBloque, float64(celda.MinutosParoJustificado), asig.OperadorExpertise)
+						celda.OEE = kpi.CalcularOEEConfirmaciones(celda.PzOK, celda.PzScrap, minGanadosBloque, tiempoRealBloque, float64(celda.MinutosParoTotal), float64(celda.MinutosParoJustificado), asig.OperadorExpertise)
+						celda.Semaforo = kpi.Semaforo(celda.ProductividadNeta, true)
+					}
+				}
+			}
 			fila.Celdas = append(fila.Celdas, celda)
 			fila.TotalPzOK += celda.PzOK
 			fila.TotalScrap += celda.PzScrap
@@ -655,7 +736,16 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			}
 		}
 
-		if filaTieneDatos && horasConDatos > 0 {
+		minTrabDisplay := asig.MinutosTrabajados
+		if usaConfirmaciones && confSum.maxElapsedMin > 0 {
+			div := float64(nMaqOp)
+			minGanadosMaq := confSum.totalMinEst / div
+			tiempoRealMaq := confSum.maxElapsedMin / div
+			fila.ProductividadTurno = kpi.CalcularEficienciaConfirmaciones(minGanadosMaq, tiempoRealMaq, float64(fila.TotalMinParoJust), asig.OperadorExpertise)
+			fila.OEETurno = kpi.CalcularOEEConfirmaciones(fila.TotalPzOK, fila.TotalScrap, minGanadosMaq, tiempoRealMaq, float64(fila.TotalMinParoTotal), float64(fila.TotalMinParoJust), asig.OperadorExpertise)
+			fila.SemaforoTurno = kpi.Semaforo(fila.ProductividadTurno, true)
+			minTrabDisplay = int(math.Round(confSum.maxElapsedMin))
+		} else if filaTieneDatos && horasConDatos > 0 {
 			fila.ProductividadTurno = kpi.CalcularProductividadNeta(fila.TotalPzOK, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoJust)
 			fila.OEETurno = kpi.CalcularOEE(fila.TotalPzOK, fila.TotalScrap, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoTotal, fila.TotalMinParoJust)
 			fila.SemaforoTurno = kpi.Semaforo(fila.ProductividadTurno, true)
@@ -730,7 +820,7 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			EficienciaBarPct:  clampBar(efPct),
 			OEEPct:            oeePct,
 			OEEBarPct:         clampBar(oeePct),
-			MinutosTrabajados: asig.MinutosTrabajados,
+			MinutosTrabajados: minTrabDisplay,
 			MinutosParo:       fila.TotalMinParoTotal,
 			Semaforo:          fila.SemaforoTurno,
 		})
@@ -1085,4 +1175,21 @@ func toSet(in []string) map[string]bool {
 		m[s] = true
 	}
 	return m
+}
+
+func bloque30mFromHora(horaLocal string) string {
+	parts := strings.Split(strings.TrimSpace(horaLocal), ":")
+	if len(parts) < 2 {
+		return ""
+	}
+	h, err1 := strconv.Atoi(parts[0])
+	m, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil || h < 0 || h > 23 || m < 0 || m > 59 {
+		return ""
+	}
+	if m < 30 {
+		return fmt.Sprintf("%02d:00-%02d:30", h, h)
+	}
+	nh := (h + 1) % 24
+	return fmt.Sprintf("%02d:30-%02d:00", h, nh)
 }

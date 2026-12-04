@@ -197,6 +197,33 @@ CREATE INDEX IF NOT EXISTS idx_paros_maquina_maq_estado ON paros_maquina(maquina
 	if err := ensureUsuariosRolesAndParosPct(conn); err != nil {
 		return err
 	}
+
+	const confirmacionesDDL = `
+CREATE TABLE IF NOT EXISTS confirmaciones_sap (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	conf_no TEXT NOT NULL DEFAULT '',
+	counter INTEGER NOT NULL DEFAULT 1,
+	fecha TEXT NOT NULL,
+	turno TEXT NOT NULL CHECK (turno IN ('1er', '2do', '3er')),
+	hora_local TEXT NOT NULL,
+	bloque_horario TEXT NOT NULL,
+	proceso TEXT NOT NULL CHECK (proceso IN ('Confection', 'Vulcanized')),
+	work_ctr TEXT NOT NULL DEFAULT '',
+	material TEXT NOT NULL DEFAULT '',
+	descripcion TEXT NOT NULL DEFAULT '',
+	operador_numero TEXT NOT NULL,
+	pz_ok INTEGER NOT NULL DEFAULT 0,
+	pz_scrap INTEGER NOT NULL DEFAULT 0,
+	brands REAL NOT NULL DEFAULT 1,
+	minutos_estandar REAL NOT NULL DEFAULT 0,
+	kg REAL NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_confirmaciones_sap_fecha_turno ON confirmaciones_sap(fecha, turno);
+CREATE INDEX IF NOT EXISTS idx_confirmaciones_sap_op ON confirmaciones_sap(fecha, turno, operador_numero);`
+	if _, err := conn.Exec(confirmacionesDDL); err != nil {
+		return fmt.Errorf("aplicando migración confirmaciones_sap: %w", err)
+	}
 	return nil
 }
 

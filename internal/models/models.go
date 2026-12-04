@@ -259,6 +259,29 @@ type DashboardData struct {
 	CurrentUser       *Usuario              `json:"-"`
 }
 
+// ConfirmacionSAP representa una confirmación individual de producción (1 brand/lote)
+// con su tiempo estándar en minutos y su hora local de registro.
+type ConfirmacionSAP struct {
+	ID              int64   `json:"id"`
+	ConfNo          string  `json:"conf_no"`
+	Counter         int     `json:"counter"`
+	Fecha           string  `json:"fecha"`
+	Turno           string  `json:"turno"`
+	HoraLocal       string  `json:"hora_local"`
+	BloqueHorario   string  `json:"bloque_horario"`
+	Proceso         string  `json:"proceso"`
+	WorkCtr         string  `json:"work_ctr"`
+	Material        string  `json:"material"`
+	Descripcion     string  `json:"descripcion"`
+	OperadorNumero  string  `json:"operador_numero"`
+	PzOK            int     `json:"pz_ok"`
+	PzScrap         int     `json:"pz_scrap"`
+	Brands          float64 `json:"brands"`
+	MinutosEstandar float64 `json:"minutos_estandar"`
+	KG              float64 `json:"kg"`
+	CreatedAt       string  `json:"created_at"`
+}
+
 // ParoDetalle representa un registro de paro técnico enriquecido con máquina y operador asignado.
 type ParoDetalle struct {
 	ID                  int64  `json:"id"`

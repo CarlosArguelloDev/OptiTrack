@@ -251,3 +251,93 @@ func BloquesTurno(turno string, granularidad string) []string {
 	}
 	return bloques
 }
+
+// MinutosDesdeInicioTurno calcula los minutos transcurridos desde el inicio del turno
+// (1er=06:00, 2do=14:00, 3er=22:00) hasta horaLocal ("HH:MM" o "HH:MM:SS"), acotados a [1, 480].
+func MinutosDesdeInicioTurno(turno, horaLocal string) float64 {
+	parts := strings.Split(strings.TrimSpace(horaLocal), ":")
+	if len(parts) < 2 {
+		return 0
+	}
+	h, err1 := strconv.Atoi(parts[0])
+	m, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil || h < 0 || h > 23 || m < 0 || m > 59 {
+		return 0
+	}
+	var s int
+	if len(parts) >= 3 {
+		if sec, err := strconv.Atoi(parts[2]); err == nil && sec >= 0 && sec <= 59 {
+			s = sec
+		}
+	}
+
+	var startHour int
+	switch turno {
+	case "2do":
+		startHour = 14
+	case "3er":
+		startHour = 22
+	default:
+		startHour = 6
+	}
+	curMin := float64(h*60+m) + float64(s)/60.0
+	startMin := float64(startHour * 60)
+	diff := curMin - startMin
+	if diff < 0 {
+		diff += 24 * 60
+	}
+	if diff < 1 {
+		diff = 1
+	}
+	if diff > 480 {
+		diff = 480
+	}
+	return diff
+}
+
+// CalcularEficienciaConfirmaciones calcula Eficiencia = minGanados / ((minTranscurridos - minParoJust) * (expertise/100)).
+func CalcularEficienciaConfirmaciones(minGanados, minTranscurridos, minParoJust float64, expertise int) float64 {
+	if minGanados <= 0 || minTranscurridos <= 0 {
+		return 0
+	}
+	if minParoJust < 0 {
+		minParoJust = 0
+	}
+	neto := minTranscurridos - minParoJust
+	if neto <= 0 {
+		return 0
+	}
+	if expertise < 1 || expertise > 100 {
+		expertise = 100
+	}
+	meta := neto * (float64(expertise) / 100.0)
+	if meta <= 0 {
+		return 0
+	}
+	return minGanados / meta
+}
+
+// CalcularOEEConfirmaciones calcula OEE = Disponibilidad * Eficiencia * Calidad
+// usando el tiempo real hasta la última confirmación, paros totales/justificados y piezas OK/Scrap.
+func CalcularOEEConfirmaciones(pzOK, pzScrap int, minGanados, minTranscurridos, minParoTotal, minParoJust float64, expertise int) float64 {
+	if pzOK <= 0 || minGanados <= 0 || minTranscurridos <= 0 {
+		return 0
+	}
+	neto := minTranscurridos - minParoJust
+	if neto <= 0 {
+		return 0
+	}
+	disp := (minTranscurridos - minParoTotal) / neto
+	if disp < 0 {
+		disp = 0
+	} else if disp > 1 {
+		disp = 1
+	}
+	ef := CalcularEficienciaConfirmaciones(minGanados, minTranscurridos, minParoJust, expertise)
+	totalPz := pzOK + pzScrap
+	if totalPz <= 0 {
+		return 0
+	}
+	calidad := float64(pzOK) / float64(totalPz)
+	return disp * ef * calidad
+}

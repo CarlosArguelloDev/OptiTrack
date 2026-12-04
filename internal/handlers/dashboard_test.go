@@ -491,3 +491,83 @@ func TestPaseListaCopiarLimpiarYExportarExcel(t *testing.T) {
 		}
 	}
 }
+
+func TestDashboardConfirmacionesMultiMaquinaOEE(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	repo := repository.New(conn)
+	ctx := t.Context()
+
+	// 1 operador Confection (1 máquina) + 1 operador Vulcanized (3 máquinas)
+	if err := repo.UpsertOperador(ctx, conn, models.Operador{NumeroEmpleado: "3001", Nombre: "OP CONF", PorcentajeExpertise: 100}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpsertOperador(ctx, conn, models.Operador{NumeroEmpleado: "3002", Nombre: "OP VULK", PorcentajeExpertise: 100}); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []models.Maquina{
+		{Nombre: "CK UBS1", Proceso: "Confection"},
+		{Nombre: "AK 1", Proceso: "Vulcanized"},
+		{Nombre: "AK 2", Proceso: "Vulcanized"},
+		{Nombre: "AK 3", Proceso: "Vulcanized"},
+	} {
+		if err := repo.UpsertMaquina(ctx, conn, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Pase de lista 2026-12-04 1er turno
+	if err := repo.SyncPaseListaOperador(ctx, "2026-12-04", "1er", "", "presente", "", 1, []int64{1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SyncPaseListaOperador(ctx, "2026-12-04", "1er", "", "presente", "", 2, []int64{2, 3, 4}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Confirmaciones: Confection hasta 09:00 (180 min reales, 162 min ganados => 90% ef)
+	if err := repo.InsertConfirmacionSAP(ctx, models.ConfirmacionSAP{
+		ConfNo: "100", Counter: 1, Fecha: "2026-12-04", Turno: "1er",
+		HoraLocal: "09:00:00", BloqueHorario: "08:00-09:00", Proceso: "Confection",
+		OperadorNumero: "3001", PzOK: 90, PzScrap: 0, Brands: 3, MinutosEstandar: 162,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Vulcanized hasta 10:00 (240 min reales, 216 min ganados => dividido entre 3 máquinas => 72 min ganados / 80 min => 90% ef por máquina)
+	if err := repo.InsertConfirmacionSAP(ctx, models.ConfirmacionSAP{
+		ConfNo: "200", Counter: 1, Fecha: "2026-12-04", Turno: "1er",
+		HoraLocal: "10:00:00", BloqueHorario: "09:00-10:00", Proceso: "Vulcanized",
+		OperadorNumero: "3002", PzOK: 60, PzScrap: 0, Brands: 3, MinutosEstandar: 216,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := dash.buildDashboardData(ctx, filtroDashboard{Fecha: "2026-12-04", Turno: "1er", Granularidad: "60m"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.MaquinasEstado) != 4 {
+		t.Fatalf("esperadas 4 máquinas en tablero, got %d", len(data.MaquinasEstado))
+	}
+	for _, m := range data.MaquinasEstado {
+		if m.EficienciaPct < 89.9 || m.EficienciaPct > 90.1 {
+			t.Fatalf("máquina %s eficiencia=%v, esperado ~90%%", m.MaquinaNombre, m.EficienciaPct)
+		}
+		if m.OEEPct < 89.9 || m.OEEPct > 90.1 {
+			t.Fatalf("máquina %s OEE=%v, esperado ~90%%", m.MaquinaNombre, m.OEEPct)
+		}
+	}
+	if data.Confection.TotalPzOK != 90 || data.Vulcanized.TotalPzOK != 60 {
+		t.Fatalf("totales inesperados: Conf=%d Vulk=%d", data.Confection.TotalPzOK, data.Vulcanized.TotalPzOK)
+	}
+}

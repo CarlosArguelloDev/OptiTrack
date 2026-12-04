@@ -787,3 +787,53 @@ func inPlaceholders(ids []int64) (string, []any) {
 	}
 	return strings.Join(ph, ","), args
 }
+
+// InsertConfirmacionSAP inserta una confirmación SAP individual.
+func (r *Repository) InsertConfirmacionSAP(ctx context.Context, c models.ConfirmacionSAP) error {
+	const q = `
+INSERT INTO confirmaciones_sap (
+	conf_no, counter, fecha, turno, hora_local, bloque_horario,
+	proceso, work_ctr, material, descripcion, operador_numero,
+	pz_ok, pz_scrap, brands, minutos_estandar, kg
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`
+	_, err := r.db.ExecContext(ctx, q,
+		c.ConfNo, c.Counter, c.Fecha, c.Turno, c.HoraLocal, c.BloqueHorario,
+		c.Proceso, c.WorkCtr, c.Material, c.Descripcion, c.OperadorNumero,
+		c.PzOK, c.PzScrap, c.Brands, c.MinutosEstandar, c.KG,
+	)
+	if err != nil {
+		return fmt.Errorf("insertando confirmacion_sap (%s/%d): %w", c.ConfNo, c.Counter, err)
+	}
+	return nil
+}
+
+// GetConfirmacionesPorFechaTurno devuelve todas las confirmaciones SAP de una fecha y turno.
+func (r *Repository) GetConfirmacionesPorFechaTurno(ctx context.Context, fecha, turno string) ([]models.ConfirmacionSAP, error) {
+	const q = `
+SELECT
+	id, conf_no, counter, fecha, turno, hora_local, bloque_horario,
+	proceso, work_ctr, material, descripcion, operador_numero,
+	pz_ok, pz_scrap, brands, minutos_estandar, kg, created_at
+FROM confirmaciones_sap
+WHERE fecha = ? AND turno = ?
+ORDER BY hora_local ASC, id ASC;`
+	rows, err := r.db.QueryContext(ctx, q, fecha, turno)
+	if err != nil {
+		return nil, fmt.Errorf("consultando confirmaciones_sap (%s, %s): %w", fecha, turno, err)
+	}
+	defer rows.Close()
+
+	var out []models.ConfirmacionSAP
+	for rows.Next() {
+		var c models.ConfirmacionSAP
+		if err := rows.Scan(
+			&c.ID, &c.ConfNo, &c.Counter, &c.Fecha, &c.Turno, &c.HoraLocal, &c.BloqueHorario,
+			&c.Proceso, &c.WorkCtr, &c.Material, &c.Descripcion, &c.OperadorNumero,
+			&c.PzOK, &c.PzScrap, &c.Brands, &c.MinutosEstandar, &c.KG, &c.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("escaneando confirmacion_sap: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}

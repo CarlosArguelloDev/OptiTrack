@@ -112,3 +112,25 @@ func TestSemaforo(t *testing.T) {
 		t.Fatal("esperado rojo en 0.50")
 	}
 }
+
+func TestConfirmacionesKPIs(t *testing.T) {
+	if got := MinutosDesdeInicioTurno("1er", "09:30:00"); !almostEqual(got, 210, 1e-6) {
+		t.Fatalf("MinutosDesdeInicioTurno 1er 09:30 = %v, esperado 210", got)
+	}
+	if got := MinutosDesdeInicioTurno("3er", "02:30:00"); !almostEqual(got, 270, 1e-6) {
+		t.Fatalf("MinutosDesdeInicioTurno 3er 02:30 = %v, esperado 270", got)
+	}
+
+	// 180 min reales, 20 min paro justificado -> neto 160 min; 144 min ganados -> 90%
+	ef := CalcularEficienciaConfirmaciones(144, 180, 20, 100)
+	if !almostEqual(ef, 0.90, 1e-6) {
+		t.Fatalf("CalcularEficienciaConfirmaciones = %v, esperado 0.90", ef)
+	}
+
+	// Disponibilidad: (180 - 30) / (180 - 20) = 150/160 = 0.9375; Ef: 0.90; Calidad: 98/100 = 0.98
+	oee := CalcularOEEConfirmaciones(98, 2, 144, 180, 30, 20, 100)
+	expected := (150.0 / 160.0) * 0.90 * 0.98
+	if !almostEqual(oee, expected, 1e-6) {
+		t.Fatalf("CalcularOEEConfirmaciones = %v, esperado %v", oee, expected)
+	}
+}
