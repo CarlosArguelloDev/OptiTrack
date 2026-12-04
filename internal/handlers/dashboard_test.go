@@ -523,25 +523,30 @@ func TestDashboardConfirmacionesMultiMaquinaOEE(t *testing.T) {
 		}
 	}
 
-	// Pase de lista 2026-12-04 1er turno
-	if err := repo.SyncPaseListaOperador(ctx, "2026-12-04", "1er", "", "presente", "", 1, []int64{1}); err != nil {
+	// Pase de lista 2026-12-01 1er turno (turno finalizado -> usa minutos_trabajados)
+	if err := repo.SyncPaseListaOperador(ctx, "2026-12-01", "1er", "", "presente", "", 1, []int64{1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.SyncPaseListaOperador(ctx, "2026-12-04", "1er", "", "presente", "", 2, []int64{2, 3, 4}); err != nil {
+	if err := repo.SyncPaseListaOperador(ctx, "2026-12-01", "1er", "", "presente", "", 2, []int64{2, 3, 4}); err != nil {
 		t.Fatal(err)
+	}
+	// Ajustar minutos trabajados manualmente: 180m para Confection, 240m para Vulcanized
+	_ = repo.UpdateAsignacionMinutos(ctx, 1, 180)
+	for _, id := range []int64{2, 3, 4} {
+		_ = repo.UpdateAsignacionMinutos(ctx, id, 240)
 	}
 
-	// Confirmaciones: Confection hasta 09:00 (180 min reales, 162 min ganados => 90% ef)
+	// Confirmaciones: Confection (180 min trabajados, 162 min ganados => 90% ef)
 	if err := repo.InsertConfirmacionSAP(ctx, models.ConfirmacionSAP{
-		ConfNo: "100", Counter: 1, Fecha: "2026-12-04", Turno: "1er",
+		ConfNo: "100", Counter: 1, Fecha: "2026-12-01", Turno: "1er",
 		HoraLocal: "09:00:00", BloqueHorario: "08:00-09:00", Proceso: "Confection",
 		OperadorNumero: "3001", PzOK: 90, PzScrap: 0, Brands: 3, MinutosEstandar: 162,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Vulcanized hasta 10:00 (240 min reales, 216 min ganados => dividido entre 3 máquinas => 72 min ganados / 80 min => 90% ef por máquina)
+	// Vulcanized (240 min trabajados, 216 min ganados => dividido entre 3 máquinas => 72 min ganados / 80 min => 90% ef por máquina)
 	if err := repo.InsertConfirmacionSAP(ctx, models.ConfirmacionSAP{
-		ConfNo: "200", Counter: 1, Fecha: "2026-12-04", Turno: "1er",
+		ConfNo: "200", Counter: 1, Fecha: "2026-12-01", Turno: "1er",
 		HoraLocal: "10:00:00", BloqueHorario: "09:00-10:00", Proceso: "Vulcanized",
 		OperadorNumero: "3002", PzOK: 60, PzScrap: 0, Brands: 3, MinutosEstandar: 216,
 	}); err != nil {
@@ -552,7 +557,7 @@ func TestDashboardConfirmacionesMultiMaquinaOEE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := dash.buildDashboardData(ctx, filtroDashboard{Fecha: "2026-12-04", Turno: "1er", Granularidad: "60m"}, "")
+	data, err := dash.buildDashboardData(ctx, filtroDashboard{Fecha: "2026-12-01", Turno: "1er", Granularidad: "60m"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

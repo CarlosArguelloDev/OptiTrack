@@ -400,11 +400,16 @@ func (h *ParosHandler) CerrarParo(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	nowStr := now.Format("2006-01-02 15:04:05")
-	minutos := 1
+	rawMin := 1
 	if start, err := time.ParseInLocation("2006-01-02 15:04:05", paro.HoraInicio, time.Local); err == nil {
 		if m := int(math.Round(now.Sub(start).Minutes())); m > 1 {
-			minutos = m
+			rawMin = m
 		}
+	}
+	// Aplicar % de funcionamiento: si trabajó al 50% durante 10 min, solo se descuentan 5 min.
+	minutos := int(math.Round(float64(rawMin) * float64(100-pct) / 100.0))
+	if minutos < 0 {
+		minutos = 0
 	}
 
 	if err := h.repo.CerrarParoMaquina(r.Context(), paroID, categoria, pct, remediacion, nowStr, minutos); err != nil {
@@ -413,7 +418,7 @@ func (h *ParosHandler) CerrarParo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Sincronizar con registros_paros para que el OEE del tablero refleje el tiempo muerto resuelto.
-	if paro.AsignacionID > 0 {
+	if paro.AsignacionID > 0 && minutos > 0 {
 		_ = h.repo.InsertRegistroParo(r.Context(), models.RegistroParo{
 			AsignacionID:  paro.AsignacionID,
 			BloqueHorario: bloqueActual(now, paro.Turno),

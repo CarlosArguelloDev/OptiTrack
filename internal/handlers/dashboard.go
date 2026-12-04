@@ -272,6 +272,14 @@ func (h *DashboardHandler) SetAsignacionMinutos(w http.ResponseWriter, r *http.R
 		http.Error(w, "Error actualizando minutos: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	if r.Header.Get("HX-Target") == "matrix-container" {
+		f := parseFiltrosFromForm(r)
+		if f.Fecha == "" {
+			f = parseFiltros(r)
+		}
+		h.renderMatrix(w, r, f, "")
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(`<span class="text-[10px] font-semibold text-emerald-600">✓</span>`))
 }
@@ -736,15 +744,21 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			}
 		}
 
-		minTrabDisplay := asig.MinutosTrabajados
-		if usaConfirmaciones && confSum.maxElapsedMin > 0 {
+		if usaConfirmaciones {
+			baseMin := float64(asig.MinutosTrabajados)
+			if baseMin <= 0 {
+				baseMin = 480
+			}
+			// Durante el turno en curso, se calcula hasta la última confirmación; al finalizar el turno, sobre los minutos asignados (ej. 480).
+			if esTurnoEnCurso(f.Fecha, f.Turno, time.Now()) && confSum.maxElapsedMin > 0 && confSum.maxElapsedMin < baseMin {
+				baseMin = confSum.maxElapsedMin
+			}
 			div := float64(nMaqOp)
 			minGanadosMaq := confSum.totalMinEst / div
-			tiempoRealMaq := confSum.maxElapsedMin / div
+			tiempoRealMaq := baseMin / div
 			fila.ProductividadTurno = kpi.CalcularEficienciaConfirmaciones(minGanadosMaq, tiempoRealMaq, float64(fila.TotalMinParoJust), asig.OperadorExpertise)
 			fila.OEETurno = kpi.CalcularOEEConfirmaciones(fila.TotalPzOK, fila.TotalScrap, minGanadosMaq, tiempoRealMaq, float64(fila.TotalMinParoTotal), float64(fila.TotalMinParoJust), asig.OperadorExpertise)
 			fila.SemaforoTurno = kpi.Semaforo(fila.ProductividadTurno, true)
-			minTrabDisplay = int(math.Round(confSum.maxElapsedMin))
 		} else if filaTieneDatos && horasConDatos > 0 {
 			fila.ProductividadTurno = kpi.CalcularProductividadNeta(fila.TotalPzOK, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoJust)
 			fila.OEETurno = kpi.CalcularOEE(fila.TotalPzOK, fila.TotalScrap, asig.PzHoraMetaAjustada, horasConDatos, fila.TotalMinParoTotal, fila.TotalMinParoJust)
@@ -820,7 +834,7 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			EficienciaBarPct:  clampBar(efPct),
 			OEEPct:            oeePct,
 			OEEBarPct:         clampBar(oeePct),
-			MinutosTrabajados: minTrabDisplay,
+			MinutosTrabajados: asig.MinutosTrabajados,
 			MinutosParo:       fila.TotalMinParoTotal,
 			Semaforo:          fila.SemaforoTurno,
 		})
@@ -1192,4 +1206,23 @@ func bloque30mFromHora(horaLocal string) string {
 	}
 	nh := (h + 1) % 24
 	return fmt.Sprintf("%02d:30-%02d:00", h, nh)
+}
+
+func esTurnoEnCurso(fecha, turno string, now time.Time) bool {
+	d, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(fecha), time.Local)
+	if err != nil {
+		return false
+	}
+	var startHour int
+	switch turno {
+	case "2do":
+		startHour = 14
+	case "3er":
+		startHour = 22
+	default:
+		startHour = 6
+	}
+	shiftStart := time.Date(d.Year(), d.Month(), d.Day(), startHour, 0, 0, 0, time.Local)
+	shiftEnd := shiftStart.Add(8 * time.Hour)
+	return !now.Before(shiftStart) && now.Before(shiftEnd)
 }

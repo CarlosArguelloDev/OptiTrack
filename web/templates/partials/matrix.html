@@ -243,11 +243,11 @@
           </th>
           <th data-col="Máquina" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[140px]">Máquina</th>
           <th data-col="Proceso" class="dg-th px-3 py-2.5 text-left min-w-[115px]">Proceso</th>
-          <th data-col="Minutos" class="dg-th px-3 py-2.5 text-left min-w-[140px]">Minutos</th>
-          <th data-col="Operador" class="dg-th px-3 py-2.5 text-left min-w-[180px]">Operador</th>
-          <th data-col="Eficiencia" class="dg-th px-3 py-2.5 text-left min-w-[165px]">Eficiencia</th>
-          <th data-col="OEE" class="dg-th px-3 py-2.5 text-left min-w-[145px]">OEE</th>
-          <th data-col="Scrap" class="dg-th px-3 py-2.5 text-left min-w-[130px]">Scrap</th>
+          <th data-col="Minutos" class="dg-th px-3 py-2.5 text-left min-w-[115px]">Minutos</th>
+          <th data-col="Operador" class="dg-th px-3 py-2.5 text-left min-w-[175px]">Operador</th>
+          <th data-col="Eficiencia" class="dg-th px-3 py-2.5 text-left min-w-[195px]">Eficiencia</th>
+          <th data-col="OEE" class="dg-th px-3 py-2.5 text-left min-w-[185px]">OEE</th>
+          <th data-col="Scrap" class="dg-th px-3 py-2.5 text-right min-w-[90px]">Scrap</th>
           <th data-col="Producción" class="dg-th px-3 py-2.5 text-right min-w-[105px]">Producción</th>
           <th data-col="Estado" class="dg-th px-3 py-2.5 text-center min-w-[110px]">Estado</th>
         </tr>
@@ -268,13 +268,15 @@
                      max="480"
                      value="{{.MinutosTrabajados}}"
                      hx-post="/asignaciones/{{.AsignacionID}}/minutos"
+                     hx-include="#filtros-form, [form='filtros-form']"
                      hx-trigger="change"
-                     hx-target="next .min-saved"
+                     hx-target="#matrix-container"
                      hx-swap="innerHTML"
                      oninput="if(this.value!==''&&Number(this.value)>480)this.value=480; if(this.value!==''&&Number(this.value)<0)this.value=0;"
                      class="h-7 w-16 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold tabular-nums text-slate-800 focus:border-[#005596] focus:outline-none" />
-              <span class="text-[11px] text-slate-400 tabular-nums">/ 480m</span>
-              <span class="min-saved"></span>
+              {{if gt .MinutosParo 0}}
+              <span class="text-xs font-bold tabular-nums text-[#E31E24]" title="Minutos descontados por paros">-{{.MinutosParo}}m</span>
+              {{end}}
             </div>
           </td>
           <td class="px-3 py-2.5">
@@ -282,26 +284,25 @@
             <div class="text-[10px] text-slate-400 font-mono">{{.OperadorNumero}}</div>
           </td>
           <td class="px-3 py-2.5" data-sort-val="{{printf "%.2f" .EficienciaPct}}">
-            <div class="flex items-center justify-between text-[11px] mb-1 tabular-nums">
-              <span class="font-bold text-slate-900">{{printf "%.1f%%" .EficienciaPct}}</span>
-              {{if gt .MinutosParo 0}}<span class="text-[10px] text-amber-700">{{.MinutosParo}}m</span>{{end}}
-            </div>
-            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full {{if eq .Semaforo "verde"}}bg-[#005596]{{else if eq .Semaforo "amarillo"}}bg-amber-400{{else if eq .Semaforo "rojo"}}bg-[#E31E24]{{else}}bg-slate-300{{end}}"
+            <div class="relative h-6 w-full rounded-lg bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-lg transition-all {{if eq .Semaforo "verde"}}bg-[#005596]{{else if eq .Semaforo "amarillo"}}bg-amber-400{{else if eq .Semaforo "rojo"}}bg-[#E31E24]{{else}}bg-slate-300{{end}}"
                    style="width: {{.EficienciaBarPct}}%"></div>
+              <span class="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums {{if ge .EficienciaBarPct 52}}text-white{{else}}text-slate-800{{end}}">
+                {{printf "%.1f%%" .EficienciaPct}}
+              </span>
             </div>
           </td>
           <td class="px-3 py-2.5" data-sort-val="{{printf "%.2f" .OEEPct}}">
-            <div class="text-[11px] font-semibold text-slate-800 mb-1 tabular-nums">{{printf "%.1f%%" .OEEPct}}</div>
-            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full bg-slate-800" style="width: {{.OEEBarPct}}%"></div>
+            <div class="relative h-6 w-full rounded-lg bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-lg bg-slate-800 transition-all" style="width: {{.OEEBarPct}}%"></div>
+              <span class="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums {{if ge .OEEBarPct 52}}text-white{{else}}text-slate-800{{end}}">
+                {{printf "%.1f%%" .OEEPct}}
+              </span>
             </div>
           </td>
-          <td class="px-3 py-2.5" data-sort-val="{{.TotalScrap}}">
-            <div class="text-[11px] font-semibold mb-1 tabular-nums {{if gt .TotalScrap 0}}text-[#E31E24]{{else}}text-slate-600{{end}}">{{.TotalScrap}} pz ({{printf "%.1f%%" .ScrapPct}})</div>
-            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full bg-[#E31E24]" style="width: {{.ScrapBarPct}}%"></div>
-            </div>
+          <td class="px-3 py-2.5 text-right tabular-nums" data-sort-val="{{.TotalScrap}}">
+            <div class="text-xs font-bold {{if gt .TotalScrap 0}}text-[#E31E24]{{else}}text-slate-600{{end}}">{{.TotalScrap}} pz</div>
+            <div class="text-[10px] text-slate-500">{{printf "%.1f%%" .ScrapPct}}</div>
           </td>
           <td class="px-3 py-2.5 text-right tabular-nums" data-sort-val="{{.TotalPzOK}}">
             <div class="font-bold text-slate-900">{{.TotalPzOK}} pz</div>

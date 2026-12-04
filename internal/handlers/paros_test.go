@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -211,8 +212,8 @@ func TestParosAndon3StagesAndRBAC(t *testing.T) {
 		t.Fatalf("expected no active paro after closing, got %+v", active)
 	}
 	closed, err := repo.GetParoMaquinaPorID(t.Context(), 1)
-	if err != nil || closed.Estado != "resuelto" || closed.PorcentajeFuncionamiento != 75 || closed.Minutos < 1 || closed.HoraFin == "" {
-		t.Fatalf("expected resolved paro with 75%% and minutos>=1, got %+v err=%v", closed, err)
+	if err != nil || closed.Estado != "resuelto" || closed.PorcentajeFuncionamiento != 75 || closed.Minutos < 0 || closed.HoraFin == "" {
+		t.Fatalf("expected resolved paro with 75%% and minutos>=0, got %+v err=%v", closed, err)
 	}
 
 	// 6. Verificar que /paros/qrs apunta a http://192.168.16.132:8081
@@ -357,5 +358,65 @@ func TestParosAutoSaveCerrarLabelYTablaReactiva(t *testing.T) {
 		!strings.Contains(bodyList, "Atendiendo") ||
 		!strings.Contains(bodyList, `underline decoration-dotted cursor-help" title="`) {
 		t.Fatalf("reactive paros_list failed: code=%d body=%s", recList.Code, bodyList)
+	}
+}
+
+func TestCerrarParoPorcentajeFuncionamiento(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+
+	repo := repository.New(conn)
+	if err := repo.CreateMaquina(t.Context(), models.Maquina{Nombre: "CK UBS1", Proceso: "Confection"}); err != nil {
+		t.Fatal(err)
+	}
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paros := NewParosHandler(repo, dash.Templates())
+
+	inicio10m := time.Now().Add(-10 * time.Minute).Format("2006-01-02 15:04:05")
+	cases := []struct {
+		pct      string
+		expected int
+	}{
+		{"50", 5},
+		{"0", 10},
+		{"100", 0},
+	}
+	for i, tc := range cases {
+		id, err := repo.CreateParoMaquina(t.Context(), models.ParoMaquina{
+			Fecha:      "2026-12-04",
+			Turno:      "1er",
+			MaquinaID:  1,
+			Estado:     "en_atencion",
+			HoraInicio: inicio10m,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		form := url.Values{
+			"categoria_paro":            {"Ajustes de Maquina"},
+			"porcentaje_funcionamiento": {tc.pct},
+			"remediacion":               {"Prueba porcentaje"},
+		}
+		req := httptest.NewRequest(http.MethodPost, "/paros/cerrar", strings.NewReader(form.Encode()))
+		req.SetPathValue("id", strconv.FormatInt(id, 10))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		paros.CerrarParo(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("case %d (%s%%) status=%d body=%s", i, tc.pct, rec.Code, rec.Body.String())
+		}
+		got, err := repo.GetParoMaquinaPorID(t.Context(), id)
+		if err != nil || got.Minutos != tc.expected {
+			t.Fatalf("case %d (%s%%): minutos=%d, esperado=%d (err=%v)", i, tc.pct, got.Minutos, tc.expected, err)
+		}
 	}
 }
