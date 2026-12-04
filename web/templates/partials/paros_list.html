@@ -61,7 +61,7 @@
     <div class="grid grid-cols-3 gap-1 text-[11px] font-mono text-slate-600">
       <div>Ini: <span class="underline decoration-dotted cursor-help font-semibold" title="{{.HoraInicio}}">{{fmtHHMM .HoraInicio}}</span></div>
       <div>{{if .HoraAtencion}}Atn: <span class="underline decoration-dotted cursor-help font-semibold" title="{{.HoraAtencion}}">{{fmtHHMM .HoraAtencion}}</span>{{else}}Sin atender{{end}}</div>
-      <div>{{if .HoraFin}}Fin: <span class="underline decoration-dotted cursor-help font-semibold" title="{{.HoraFin}}">{{fmtHHMM .HoraFin}}</span> ({{.Minutos}}m){{else}}En curso{{end}}</div>
+      <div>{{if .HoraFin}}Fin: <span class="underline decoration-dotted cursor-help font-semibold" title="{{.HoraFin}}">{{fmtHHMM .HoraFin}}</span> ({{.Minutos}}m){{else}}<span class="paro-live-timer font-mono font-bold tabular-nums {{if eq .Estado "reportado"}}text-[#E31E24]{{else}}text-amber-800{{end}}" data-start="{{.HoraInicio}}">00:00</span>{{end}}</div>
     </div>
     {{if .AtendidoPor}}<div class="text-[11px] text-slate-600">Atiende: <span class="font-semibold text-slate-800">{{.AtendidoPor}}</span></div>{{end}}
 
@@ -157,7 +157,7 @@
               </div>
               <span class="mt-0.5 inline-block rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#E31E24]">{{.Minutos}} min</span>
             {{else}}
-              <span class="text-[11px] font-semibold text-amber-700">En curso</span>
+              <span class="paro-live-timer inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums {{if eq .Estado "reportado"}}bg-rose-100 text-[#E31E24]{{else}}bg-amber-100 text-amber-800{{end}}" data-start="{{.HoraInicio}}">00:00</span>
             {{end}}
           </td>
           <td class="px-3.5 py-2.5 max-w-xs">
