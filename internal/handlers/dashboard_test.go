@@ -576,3 +576,65 @@ func TestDashboardConfirmacionesMultiMaquinaOEE(t *testing.T) {
 		t.Fatalf("totales inesperados: Conf=%d Vulk=%d", data.Confection.TotalPzOK, data.Vulcanized.TotalPzOK)
 	}
 }
+
+func TestSimuladorHoraPorHoraYNombreOPTA(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	repo := repository.New(conn)
+	ctx := t.Context()
+	for _, def := range simConfection20261203 {
+		if err := repo.UpsertOperador(ctx, conn, models.Operador{NumeroEmpleado: def.Numero, Nombre: def.Nombre}); err != nil {
+			t.Fatal(err)
+		}
+		for _, mName := range def.Maquinas {
+			_ = repo.UpsertMaquina(ctx, conn, models.Maquina{Nombre: mName, Proceso: "Confection"})
+		}
+	}
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Verificar marca OPTA y sin OptiTrack en /simulador
+	reqSim := httptest.NewRequest(http.MethodGet, "/simulador?fecha=2026-12-07", nil)
+	recSim := httptest.NewRecorder()
+	dash.ServeSimulador(recSim, reqSim)
+	bodySim := recSim.Body.String()
+	if recSim.Code != http.StatusOK || !strings.Contains(bodySim, "OPTA") || strings.Contains(bodySim, "OptiTrack") {
+		t.Fatalf("ServeSimulador marca OPTA falló: code=%d", recSim.Code)
+	}
+
+	// 2. Iniciar pase de lista (14 operadores Confection)
+	fInit := url.Values{"fecha": {"2026-12-07"}}
+	reqInit := httptest.NewRequest(http.MethodPost, "/simulador/iniciar", strings.NewReader(fInit.Encode()))
+	reqInit.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recInit := httptest.NewRecorder()
+	dash.SimuladorIniciar(recInit, reqInit)
+	if recInit.Code != http.StatusOK || !strings.Contains(recInit.Body.String(), "Pase de lista: 15") {
+		t.Fatalf("SimuladorIniciar falló: code=%d body=%s", recInit.Code, recInit.Body.String())
+	}
+
+	// 3. Agregar Hora 1 y Hora 2 -> 24 y 48 confirmaciones
+	for _, h := range []string{"1", "2"} {
+		fh := url.Values{"fecha": {"2026-12-07"}, "hora": {h}}
+		reqH := httptest.NewRequest(http.MethodPost, "/simulador/hora", strings.NewReader(fh.Encode()))
+		reqH.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		recH := httptest.NewRecorder()
+		dash.SimuladorAgregarHora(recH, reqH)
+		if recH.Code != http.StatusOK || !strings.Contains(recH.Body.String(), "Hora "+h) {
+			t.Fatalf("SimuladorAgregarHora(%s) falló: code=%d", h, recH.Code)
+		}
+	}
+	confs, err := repo.GetConfirmacionesPorFechaTurno(ctx, "2026-12-07", "1er")
+	if err != nil || len(confs) != 48 {
+		t.Fatalf("esperadas 48 confirmaciones (2 horas x 24), got %d err=%v", len(confs), err)
+	}
+}

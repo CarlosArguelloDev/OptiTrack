@@ -186,7 +186,7 @@ func (h *DashboardHandler) ExportPaseListaExcel(w http.ResponseWriter, r *http.R
 		}
 
 		_ = f.MergeCell(fechaDia, "A1", "I1")
-		_ = f.SetCellValue(fechaDia, "A1", fmt.Sprintf("OptiTrack — Pase de Lista | Fecha: %s | Turno: %s", fechaDia, turnoLabel))
+		_ = f.SetCellValue(fechaDia, "A1", fmt.Sprintf("OPTA — Pase de Lista | Fecha: %s | Turno: %s", fechaDia, turnoLabel))
 		_ = f.SetCellStyle(fechaDia, "A1", "I1", titleStyle)
 		_ = f.SetRowHeight(fechaDia, 1, 24)
 

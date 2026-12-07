@@ -844,3 +844,27 @@ ORDER BY hora_local ASC, id ASC;`
 	}
 	return out, rows.Err()
 }
+
+// DeleteConfirmacionesBloque elimina las confirmaciones SAP de una fecha, turno y bloque horario.
+func (r *Repository) DeleteConfirmacionesBloque(ctx context.Context, fecha, turno, bloque string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM confirmaciones_sap WHERE fecha = ? AND turno = ? AND bloque_horario = ?;`, fecha, turno, bloque)
+	return err
+}
+
+// DeleteConfirmacionesFechaTurno elimina todas las confirmaciones SAP de una fecha y turno.
+func (r *Repository) DeleteConfirmacionesFechaTurno(ctx context.Context, fecha, turno string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM confirmaciones_sap WHERE fecha = ? AND turno = ?;`, fecha, turno)
+	return err
+}
+
+// DeleteTurnoCompleto limpia paros_maquina, confirmaciones_sap y asignaciones_turno de una fecha y turno.
+func (r *Repository) DeleteTurnoCompleto(ctx context.Context, fecha, turno string) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM paros_maquina WHERE fecha = ? AND turno = ?;`, fecha, turno); err != nil {
+		return err
+	}
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM confirmaciones_sap WHERE fecha = ? AND turno = ?;`, fecha, turno); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `DELETE FROM asignaciones_turno WHERE fecha = ? AND turno = ?;`, fecha, turno)
+	return err
+}
