@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"optitrack/internal/kpi"
 	"optitrack/internal/models"
 )
 
@@ -206,6 +207,11 @@ func (h *DashboardHandler) SimuladorAgregarHora(w http.ResponseWriter, r *http.R
 			h.renderSimulador(w, r, fecha, "", "Error creando pase de lista base: "+err.Error())
 			return
 		}
+		asigs, err = h.repo.GetAsignacionesConDetalles(r.Context(), fecha, "1er")
+		if err != nil {
+			h.renderSimulador(w, r, fecha, "", err.Error())
+			return
+		}
 	}
 
 	if err := h.repo.DeleteConfirmacionesBloque(r.Context(), fecha, "1er", bloque); err != nil {
@@ -263,10 +269,115 @@ func (h *DashboardHandler) SimuladorAgregarHora(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	h.renderSimulador(w, r, fecha, fmt.Sprintf("Hora %d (%s) cargada: %d confirmaciones registradas.", horaNum, bloque, inserted), "")
+	paroMsg := ""
+	if pDef, ok := simParosPrimerasHoras[horaNum]; ok {
+		for _, a := range asigs {
+			if a.MaquinaNombre != pDef.MaquinaNombre {
+				continue
+			}
+			horaInicio := fecha + " " + pDef.HoraInicio
+			horaAtencion := fecha + " " + pDef.HoraAtencion
+			horaFin := fecha + " " + pDef.HoraFin
+			if err := h.repo.DeleteParosSimuladosBloque(r.Context(), fecha, "1er", a.ID, bloque, horaInicio); err != nil {
+				h.renderSimulador(w, r, fecha, "", "Error limpiando paro simulado: "+err.Error())
+				return
+			}
+			paroID, err := h.repo.CreateParoMaquina(r.Context(), models.ParoMaquina{
+				Fecha:                    fecha,
+				Turno:                    "1er",
+				MaquinaID:                a.MaquinaID,
+				AsignacionID:             a.ID,
+				OperadorNombre:           a.OperadorNombre,
+				OperadorNumEmpleado:      a.OperadorNumero,
+				Estado:                   "reportado",
+				CategoriaParo:            pDef.Categoria,
+				PorcentajeFuncionamiento: pDef.PctFuncionamiento,
+				HoraInicio:               horaInicio,
+			})
+			if err != nil {
+				h.renderSimulador(w, r, fecha, "", "Error creando paro simulado: "+err.Error())
+				return
+			}
+			if err := h.repo.IniciarAtencionParo(r.Context(), paroID, horaAtencion, pDef.AtendidoPor, pDef.AtendidoPorRol); err != nil {
+				h.renderSimulador(w, r, fecha, "", "Error atendiendo paro simulado: "+err.Error())
+				return
+			}
+			if err := h.repo.CerrarParoMaquina(r.Context(), paroID, pDef.Categoria, pDef.PctFuncionamiento, pDef.Remediacion, horaFin, pDef.MinutosEfectivos); err != nil {
+				h.renderSimulador(w, r, fecha, "", "Error cerrando paro simulado: "+err.Error())
+				return
+			}
+			if err := h.repo.InsertRegistroParo(r.Context(), models.RegistroParo{
+				AsignacionID:  a.ID,
+				BloqueHorario: bloque,
+				CategoriaParo: pDef.Categoria,
+				EsJustificado: kpi.EsParoJustificado(pDef.Categoria),
+				Minutos:       pDef.MinutosEfectivos,
+				Comentarios:   pDef.Remediacion,
+			}); err != nil {
+				h.renderSimulador(w, r, fecha, "", "Error registrando paro horario: "+err.Error())
+				return
+			}
+			paroMsg = fmt.Sprintf(" + paro técnico en %s (%d min efectivos).", pDef.MaquinaNombre, pDef.MinutosEfectivos)
+			break
+		}
+	}
+
+	h.renderSimulador(w, r, fecha, fmt.Sprintf("Hora %d (%s) cargada: %d confirmaciones registradas%s", horaNum, bloque, inserted, paroMsg), "")
 }
 
-// SimuladorLimpiar elimina las confirmaciones del 1er turno manteniendo el pase de lista.
+type simParoDef struct {
+	MaquinaNombre     string
+	Categoria         string
+	PctFuncionamiento int
+	HoraInicio        string
+	HoraAtencion      string
+	HoraFin           string
+	MinutosEfectivos  int
+	AtendidoPor       string
+	AtendidoPorRol    string
+	Remediacion       string
+}
+
+var simParosPrimerasHoras = map[int]simParoDef{
+	1: {
+		MaquinaNombre:     "CK UBS6",
+		Categoria:         "Cambio de materiales, temperaturas, etc",
+		PctFuncionamiento: 50,
+		HoraInicio:        "06:15:00",
+		HoraAtencion:      "06:18:00",
+		HoraFin:           "06:35:00",
+		MinutosEfectivos:  10,
+		AtendidoPor:       "Técnico Mantenimiento",
+		AtendidoPorRol:    "mantenimiento",
+		Remediacion:       "Cambio de bobina y ajuste de tensión.",
+	},
+	2: {
+		MaquinaNombre:     "CK UBS7",
+		Categoria:         "Mantenimiento correctivo",
+		PctFuncionamiento: 0,
+		HoraInicio:        "07:12:00",
+		HoraAtencion:      "07:15:00",
+		HoraFin:           "07:30:00",
+		MinutosEfectivos:  18,
+		AtendidoPor:       "Técnico Mantenimiento",
+		AtendidoPorRol:    "mantenimiento",
+		Remediacion:       "Reemplazo de sensor inductivo.",
+	},
+	3: {
+		MaquinaNombre:     "SCK 004",
+		Categoria:         "Ajustes de Maquina",
+		PctFuncionamiento: 75,
+		HoraInicio:        "08:20:00",
+		HoraAtencion:      "08:23:00",
+		HoraFin:           "08:40:00",
+		MinutosEfectivos:  5,
+		AtendidoPor:       "Líder de Producción",
+		AtendidoPorRol:    "lider",
+		Remediacion:       "Calibración de guía de banda.",
+	},
+}
+
+// SimuladorLimpiar elimina las confirmaciones y paros del 1er turno manteniendo el pase de lista.
 func (h *DashboardHandler) SimuladorLimpiar(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	fecha := parseSimFecha(r)
@@ -274,7 +385,11 @@ func (h *DashboardHandler) SimuladorLimpiar(w http.ResponseWriter, r *http.Reque
 		h.renderSimulador(w, r, fecha, "", "Error limpiando confirmaciones: "+err.Error())
 		return
 	}
-	h.renderSimulador(w, r, fecha, fmt.Sprintf("Confirmaciones de %s (1er Turno) eliminadas; el pase de lista se conserva.", fecha), "")
+	if err := h.repo.DeleteParosFechaTurno(r.Context(), fecha, "1er"); err != nil {
+		h.renderSimulador(w, r, fecha, "", "Error limpiando paros: "+err.Error())
+		return
+	}
+	h.renderSimulador(w, r, fecha, fmt.Sprintf("Confirmaciones y paros de %s (1er Turno) eliminados; el pase de lista se conserva.", fecha), "")
 }
 
 func maxInt(a, b int) int {

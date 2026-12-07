@@ -622,8 +622,8 @@ func TestSimuladorHoraPorHoraYNombreOPTA(t *testing.T) {
 		t.Fatalf("SimuladorIniciar falló: code=%d body=%s", recInit.Code, recInit.Body.String())
 	}
 
-	// 3. Agregar Hora 1 y Hora 2 -> 24 y 48 confirmaciones
-	for _, h := range []string{"1", "2"} {
+	// 3. Agregar Hora 1, Hora 2 y Hora 3 -> 24, 48 y 72 confirmaciones + 3 paros técnicos simulados
+	for _, h := range []string{"1", "2", "3"} {
 		fh := url.Values{"fecha": {"2026-12-07"}, "hora": {h}}
 		reqH := httptest.NewRequest(http.MethodPost, "/simulador/hora", strings.NewReader(fh.Encode()))
 		reqH.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -634,7 +634,23 @@ func TestSimuladorHoraPorHoraYNombreOPTA(t *testing.T) {
 		}
 	}
 	confs, err := repo.GetConfirmacionesPorFechaTurno(ctx, "2026-12-07", "1er")
-	if err != nil || len(confs) != 48 {
-		t.Fatalf("esperadas 48 confirmaciones (2 horas x 24), got %d err=%v", len(confs), err)
+	if err != nil || len(confs) != 72 {
+		t.Fatalf("esperadas 72 confirmaciones (3 horas x 24), got %d err=%v", len(confs), err)
+	}
+	paros, err := repo.ListParosMaquina(ctx, "2026-12-07", "1er", 0)
+	if err != nil || len(paros) != 3 {
+		t.Fatalf("esperados 3 paros simulados en primeras 3 horas, got %d err=%v", len(paros), err)
+	}
+	gotMins := map[int]bool{}
+	for _, p := range paros {
+		gotMins[p.Minutos] = true
+		if p.Estado != "resuelto" {
+			t.Fatalf("esperado paro simulado resuelto, got %q", p.Estado)
+		}
+	}
+	for _, m := range []int{10, 18, 5} {
+		if !gotMins[m] {
+			t.Fatalf("falta paro simulado con %d min efectivos en %+v", m, paros)
+		}
 	}
 }

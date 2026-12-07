@@ -868,3 +868,21 @@ func (r *Repository) DeleteTurnoCompleto(ctx context.Context, fecha, turno strin
 	_, err := r.db.ExecContext(ctx, `DELETE FROM asignaciones_turno WHERE fecha = ? AND turno = ?;`, fecha, turno)
 	return err
 }
+
+// DeleteParosSimuladosBloque elimina un paro simulado previo (registros_paros y paros_maquina) para permitir recargar una hora de forma idempotente.
+func (r *Repository) DeleteParosSimuladosBloque(ctx context.Context, fecha, turno string, asignacionID int64, bloque, horaInicio string) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM registros_paros WHERE asignacion_id = ? AND bloque_horario = ?;`, asignacionID, bloque); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `DELETE FROM paros_maquina WHERE fecha = ? AND turno = ? AND asignacion_id = ? AND hora_inicio = ?;`, fecha, turno, asignacionID, horaInicio)
+	return err
+}
+
+// DeleteParosFechaTurno elimina los paros (paros_maquina y registros_paros) de una fecha y turno.
+func (r *Repository) DeleteParosFechaTurno(ctx context.Context, fecha, turno string) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM registros_paros WHERE asignacion_id IN (SELECT id FROM asignaciones_turno WHERE fecha = ? AND turno = ?);`, fecha, turno); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `DELETE FROM paros_maquina WHERE fecha = ? AND turno = ?;`, fecha, turno)
+	return err
+}
