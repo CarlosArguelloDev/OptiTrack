@@ -213,14 +213,17 @@ func (h *DashboardHandler) SimuladorAgregarHora(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	horaWave := []float64{0.83, 0.95, 1.06, 1.09, 0.87, 1.01, 1.07, 0.90, 1.04}
+	wave := horaWave[horaNum-1]
+
 	hh := 5 + horaNum // Hora 1 -> 06, Hora 9 -> 14
 	inserted := 0
 	for oi, def := range simConfection20261203 {
 		if def.Asistencia != "presente" {
 			continue
 		}
-		varFactor := 1.0 + float64(((horaNum+oi)%3)-1)*0.02
-		totalMinHora := 60.0 * def.EfRatio * varFactor
+		varFactor := 1.0 + float64(((horaNum+oi)%3)-1)*0.03
+		totalMinHora := 60.0 * def.EfRatio * wave * varFactor
 		for sub := 1; sub <= 2; sub++ {
 			minPart := 25
 			if sub == 2 {
