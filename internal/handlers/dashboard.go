@@ -28,6 +28,7 @@ type paseListaRowFormData struct {
 	Maquinas   []models.Maquina
 	TiposFalta []string
 	Guardado   bool
+	Prefix     string
 }
 
 // NewDashboardHandler parsea las plantillas embebidas y construye el handler.
@@ -45,6 +46,9 @@ func NewDashboardHandler(repo *repository.Repository, templateFS fs.FS) (*Dashbo
 		},
 		"paseRowData": func(item models.PaseListaItem, maqs []models.Maquina, tipos []string) paseListaRowFormData {
 			return paseListaRowFormData{Item: item, Maquinas: maqs, TiposFalta: tipos}
+		},
+		"paseRowDataMobile": func(item models.PaseListaItem, maqs []models.Maquina, tipos []string) paseListaRowFormData {
+			return paseListaRowFormData{Item: item, Maquinas: maqs, TiposFalta: tipos, Prefix: "m-"}
 		},
 		"inSlice": func(items []string, target string) bool {
 			for _, it := range items {
@@ -230,7 +234,11 @@ func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if strings.HasPrefix(r.Header.Get("HX-Target"), "pase-form-") {
+	if hxTarget := r.Header.Get("HX-Target"); strings.HasPrefix(hxTarget, "pase-form-") {
+		prefix := ""
+		if strings.HasPrefix(hxTarget, "pase-form-m-") {
+			prefix = "m-"
+		}
 		data, err := h.buildDashboardData(r.Context(), f, "")
 		if err != nil {
 			http.Error(w, "Error reconstruyendo fila: "+err.Error(), http.StatusInternalServerError)
@@ -244,6 +252,7 @@ func (h *DashboardHandler) QuickPaseLista(w http.ResponseWriter, r *http.Request
 					Maquinas:   data.Maquinas,
 					TiposFalta: data.TiposFalta,
 					Guardado:   true,
+					Prefix:     prefix,
 				}); err != nil {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 				}

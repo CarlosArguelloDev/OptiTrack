@@ -427,7 +427,13 @@ func TestPaseListaCopiarLimpiarYExportarExcel(t *testing.T) {
 		!strings.Contains(bodyCopy, "Se copiaron 2 registros del turno 1er (2026-10-12)") ||
 		!strings.Contains(bodyCopy, `data-asistencia="presente"`) ||
 		!strings.Contains(bodyCopy, `data-asistencia="falta"`) ||
-		!strings.Contains(bodyCopy, "Falta: Incapacidad") {
+		!strings.Contains(bodyCopy, "Falta: Incapacidad") ||
+		!strings.Contains(bodyCopy, `onchange="addMaqFromSelect(this)"`) ||
+		!strings.Contains(bodyCopy, `id="pase-form-m-1"`) ||
+		!strings.Contains(bodyCopy, `class="dg-th md:hidden`) ||
+		!strings.Contains(bodyCopy, `class="dg-th hidden md:table-cell`) ||
+		strings.Contains(bodyCopy, "dg-select-all") ||
+		strings.Contains(bodyCopy, "dg-row-cb") {
 		t.Fatalf("CopyAsignaciones en pase-lista falló: code=%d body=%s", recCopy.Code, bodyCopy)
 	}
 

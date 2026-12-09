@@ -172,26 +172,61 @@
   </div>
 
   <script>
-    function toggleFaltaBox(id) {
-      document.getElementById(id).classList.toggle('hidden');
+    function toggleFaltaBox(btn) {
+      const box = btn.closest('form')?.querySelector('.falta-box');
+      if (box) box.classList.toggle('hidden');
     }
-    function filterMaqList(input) {
-      const q = (input.value || '').trim().toLowerCase();
-      input.parentElement.querySelectorAll('.maq-opt').forEach(lbl => {
-        const txt = (lbl.dataset.label || lbl.textContent || '').toLowerCase();
-        lbl.style.display = !q || txt.includes(q) ? '' : 'none';
-      });
-    }
-    function updateMaqCount(form) {
+    function syncMaqSelectLabel(form) {
       if (!form) return;
-      const n = form.querySelectorAll('input[name="maquina_id"]:checked').length;
-      const badge = form.querySelector('.maq-count');
-      if (badge) badge.textContent = n;
+      const n = form.querySelectorAll('input[name="maquina_id"]').length;
+      const firstOpt = form.querySelector('.maq-select option[value=""]');
+      if (firstOpt) firstOpt.textContent = '+ Máquina (' + n + ')';
+    }
+    function addMaqFromSelect(sel) {
+      const val = (sel.value || '').trim();
+      if (!val) return;
+      const form = sel.closest('form');
+      const chips = form?.querySelector('.maq-chips');
+      if (!chips) return;
+      const exists = Array.from(chips.querySelectorAll('input[name="maquina_id"]')).some(el => el.value === val);
+      if (!exists) {
+        const opt = sel.options[sel.selectedIndex];
+        const nombre = opt?.dataset.nombre || opt?.textContent || val;
+        const chip = document.createElement('span');
+        chip.className = 'maq-chip inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700';
+        chip.dataset.maqId = val;
+
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'maquina_id';
+        inp.value = val;
+
+        const lbl = document.createElement('span');
+        lbl.textContent = nombre;
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.setAttribute('aria-label', 'Quitar máquina');
+        rmBtn.className = 'text-slate-400 hover:text-rose-600 cursor-pointer leading-none';
+        rmBtn.textContent = '×';
+        rmBtn.onclick = function() { removeMaqChip(this); };
+
+        chip.append(inp, lbl, rmBtn);
+        chips.querySelector('.sin-pase-msg')?.remove();
+        chips.prepend(chip);
+      }
+      sel.value = '';
+      syncMaqSelectLabel(form);
+    }
+    function removeMaqChip(btn) {
+      const form = btn.closest('form');
+      btn.closest('.maq-chip')?.remove();
+      syncMaqSelectLabel(form);
     }
     function handlePresenteClick(btn) {
       const form = btn.closest('form');
       const isPresente = form.dataset.asistencia === 'presente';
-      const checked = Array.from(form.querySelectorAll('input[name="maquina_id"]:checked'))
+      const checked = Array.from(form.querySelectorAll('input[name="maquina_id"]'))
         .map(el => Number(el.value))
         .sort((a, b) => a - b)
         .join(',');

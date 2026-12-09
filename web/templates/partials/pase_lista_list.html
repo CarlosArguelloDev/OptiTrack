@@ -10,15 +10,13 @@
   <table class="min-w-full border-collapse text-xs">
     <thead>
       <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
-        <th class="dg-th dg-pin-desktop w-10 px-3 py-2.5 text-center">
-          <input type="checkbox" class="dg-select-all rounded border-slate-300 accent-[#005596]" />
-        </th>
-        <th data-col="Nómina" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[92px] sm:min-w-[105px]">Nómina</th>
+        <th data-col="Pase de Lista" class="dg-th md:hidden px-2.5 py-2.5 text-left min-w-[260px]">Máquinas y Pase de Lista</th>
+        <th data-col="Nómina" class="dg-th dg-pin-desktop px-3 py-2.5 text-left min-w-[92px] sm:min-w-[105px]">Nómina</th>
         <th data-col="Trabajador" class="dg-th dg-pin-desktop px-3 py-2.5 text-left min-w-[210px]">Trabajador</th>
         <th data-col="Prod_Group" class="dg-th px-3 py-2.5 text-left min-w-[135px]">Prod_Group</th>
         <th data-col="Shift" class="dg-th px-3 py-2.5 text-center min-w-[80px]">Shift</th>
         <th data-col="Cost Center" class="dg-th px-3 py-2.5 text-left min-w-[175px]">Cost Center</th>
-        <th data-col="Máquinas y Pase de Lista" class="dg-th px-3 py-2.5 text-left min-w-[390px]">Máquinas (Multi-selección) y Pase de Lista</th>
+        <th data-col="Máquinas y Pase de Lista" class="dg-th hidden md:table-cell px-3 py-2.5 text-left min-w-[390px]">Máquinas (Multi-selección) y Pase de Lista</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-200/70">
@@ -31,7 +29,9 @@
       {{$item := .}}
       {{$op := .Operador}}
       <tr data-row class="hover:bg-slate-50/70 transition-colors">
-        <td class="px-3 py-2.5 text-center"><input type="checkbox" class="dg-row-cb rounded border-slate-300 accent-[#005596]" /></td>
+        <td class="md:hidden px-2.5 py-2.5 align-top">
+          {{template "pase_lista_row_form.html" (paseRowDataMobile $item $.Maquinas $.TiposFalta)}}
+        </td>
         <td class="px-3 py-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap">{{$op.NumeroEmpleado}}</td>
         <td class="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{{$op.Nombre}}</td>
         <td class="px-3 py-2.5" data-group-val="{{$op.ProdGroup}}">
@@ -43,7 +43,7 @@
         <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap" data-group-val="{{$op.CostCenter}}">
           {{if $op.FullCostCenter}}{{$op.FullCostCenter}}{{else}}{{$op.CostCenter}}{{end}}
         </td>
-        <td class="px-3 py-2.5">
+        <td class="hidden md:table-cell px-3 py-2.5">
           {{template "pase_lista_row_form.html" (paseRowData $item $.Maquinas $.TiposFalta)}}
         </td>
       </tr>
@@ -70,7 +70,7 @@
 {{end}}
 
 {{define "pase_lista_row_form.html"}}
-<form id="pase-form-{{.Item.Operador.ID}}"
+<form id="pase-form-{{.Prefix}}{{.Item.Operador.ID}}"
       data-asistencia="{{.Item.Asistencia}}"
       data-initial-maqs="{{joinInt64 .Item.MaquinaIDs}}"
       hx-post="/pase-lista/marcar"
@@ -80,44 +80,30 @@
       class="space-y-1.5">
   <input type="hidden" name="operador_id" value="{{.Item.Operador.ID}}" />
 
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <!-- Multi-select Combobox de Máquinas -->
-    <div class="relative dg-pop-wrap">
-      <button type="button" onclick="toggleDGPopover('maq-pop-{{.Item.Operador.ID}}')"
-              class="h-7 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 hover:border-[#005596] cursor-pointer">
-        <span>Máquinas</span>
-        <span class="maq-count rounded-full bg-[#EBF3FA] px-1.5 py-0.2 text-[10px] font-bold text-[#005596]">{{len .Item.MaquinaIDs}}</span>
-        <span class="text-slate-400">▾</span>
-      </button>
-      <div id="maq-pop-{{.Item.Operador.ID}}" class="dg-popover hidden absolute left-0 mt-1 w-64 rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xl z-40">
-        <input type="text" placeholder="Buscar máquina..." oninput="filterMaqList(this)"
-               class="mb-2 w-full h-7 rounded-lg border border-slate-200 px-2 text-[11px] focus:border-[#005596] focus:outline-none" />
-        <div class="max-h-48 overflow-y-auto space-y-1">
-          {{range .Maquinas}}
-          <label class="maq-opt flex items-center justify-between gap-2 rounded px-1.5 py-1 text-[11px] hover:bg-slate-50 cursor-pointer" data-label="{{.Nombre}} {{.Proceso}}">
-            <span class="flex items-center gap-1.5">
-              <input type="checkbox" name="maquina_id" value="{{.ID}}"
-                     {{if inInt64Slice $.Item.MaquinaIDs .ID}}checked{{end}}
-                     onchange="updateMaqCount(this.closest('form'))"
-                     class="accent-[#005596]" />
-              <span class="font-semibold text-slate-800">{{.Nombre}}</span>
-            </span>
-            <span class="text-[10px] text-slate-400">{{.Proceso}}</span>
-          </label>
-          {{end}}
-        </div>
-      </div>
-    </div>
+  <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+    <!-- Desplegable nativo de Máquinas (usa picker nativo en celular igual que filtros) -->
+    <select onchange="addMaqFromSelect(this)"
+            aria-label="Seleccionar máquina"
+            class="maq-select h-8 sm:h-7 max-w-[170px] rounded-lg border border-slate-200 bg-white px-2 text-xs sm:text-[11px] font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+      <option value="">+ Máquina ({{len .Item.MaquinaIDs}})</option>
+      {{range .Maquinas}}
+      <option value="{{.ID}}" data-nombre="{{.Nombre}}">{{.Nombre}} · {{.Proceso}}</option>
+      {{end}}
+    </select>
 
-    <!-- Chips de máquinas seleccionadas o estado -->
-    <div class="flex flex-wrap items-center gap-1 flex-1 min-w-[120px]">
-      {{range .Item.MaquinasNombres}}
-      <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">{{.}}</span>
+    <!-- Chips de máquinas seleccionadas (con inputs hidden) o estado -->
+    <div class="maq-chips flex flex-wrap items-center gap-1 flex-1 min-w-[110px]">
+      {{range $idx, $mid := .Item.MaquinaIDs}}
+      <span class="maq-chip inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700" data-maq-id="{{$mid}}">
+        <input type="hidden" name="maquina_id" value="{{$mid}}" />
+        <span>{{index $.Item.MaquinasNombres $idx}}</span>
+        <button type="button" onclick="removeMaqChip(this)" aria-label="Quitar máquina" class="text-slate-400 hover:text-rose-600 cursor-pointer leading-none">×</button>
+      </span>
       {{end}}
       {{if eq .Item.Asistencia "falta"}}
       <span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-[#E31E24]">Falta: {{.Item.TipoFalta}}</span>
-      {{else if eq .Item.Asistencia ""}}
-      <span class="text-[10px] text-slate-400">Sin pasar lista</span>
+      {{else if and (eq .Item.Asistencia "") (eq (len .Item.MaquinaIDs) 0)}}
+      <span class="sin-pase-msg text-[10px] text-slate-400">Sin pasar lista</span>
       {{end}}
       {{if .Guardado}}
       <span class="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">✓ Guardado</span>
@@ -132,7 +118,7 @@
               class="btn-press rounded-full px-2.5 py-0.5 cursor-pointer {{if eq .Item.Asistencia "presente"}}bg-emerald-600 text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">
         ✓ Presente
       </button>
-      <button type="button" onclick="toggleFaltaBox('falta-row-{{.Item.Operador.ID}}')"
+      <button type="button" onclick="toggleFaltaBox(this)"
               class="btn-press rounded-full px-2.5 py-0.5 cursor-pointer {{if eq .Item.Asistencia "falta"}}bg-[#E31E24] text-white{{else}}text-slate-600 hover:text-slate-900{{end}}">
         Falta ▾
       </button>
@@ -140,7 +126,7 @@
   </div>
 
   <!-- Selector obligatorio de motivo de falta -->
-  <div id="falta-row-{{.Item.Operador.ID}}" class="hidden flex flex-wrap items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 p-2">
+  <div class="falta-box hidden flex flex-wrap items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 p-2">
     <select name="tipo_falta" class="h-7 flex-1 min-w-[160px] rounded-lg border border-rose-200 bg-white px-2 text-xs font-medium text-slate-800">
       <option value="">Elige tipo de falta…</option>
       {{range .TiposFalta}}
