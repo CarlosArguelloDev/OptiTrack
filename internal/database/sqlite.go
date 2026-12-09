@@ -146,6 +146,22 @@ func Migrate(conn *sql.DB) error {
 		}
 	}
 
+	// Hacer operador_id nullable (ON DELETE SET NULL) y agregar snapshot del operador
+	// para conservar el historial de pase de lista y máquinas aunque se elimine el operador.
+	opNN, err := columnNotNull(conn, "asignaciones_turno", "operador_id")
+	if err != nil {
+		return fmt.Errorf("verificando notnull operador_id: %w", err)
+	}
+	hasOpSnap, err := columnExists(conn, "asignaciones_turno", "operador_numero")
+	if err != nil {
+		return fmt.Errorf("verificando columna operador_numero en asignaciones_turno: %w", err)
+	}
+	if opNN || !hasOpSnap {
+		if err := migrateAsignacionesPreserveHistory(conn); err != nil {
+			return fmt.Errorf("migrando asignaciones_turno con snapshot de operador: %w", err)
+		}
+	}
+
 	const authAndParosDDL = `
 CREATE TABLE IF NOT EXISTS usuarios (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -342,6 +358,57 @@ CREATE TABLE asignaciones_turno_new (
 );
 INSERT INTO asignaciones_turno_new (id, fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id, created_at)
 SELECT id, fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id, created_at FROM asignaciones_turno;
+DROP TABLE asignaciones_turno;
+ALTER TABLE asignaciones_turno_new RENAME TO asignaciones_turno;
+CREATE INDEX IF NOT EXISTS idx_asignaciones_fecha_turno ON asignaciones_turno (fecha, turno);
+CREATE INDEX IF NOT EXISTS idx_asignaciones_maquina ON asignaciones_turno (maquina_id);
+COMMIT;
+PRAGMA foreign_keys = ON;`
+	_, err := conn.Exec(script)
+	return err
+}
+
+func migrateAsignacionesPreserveHistory(conn *sql.DB) error {
+	const script = `
+PRAGMA foreign_keys = OFF;
+BEGIN TRANSACTION;
+CREATE TABLE asignaciones_turno_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha TEXT NOT NULL,
+    turno TEXT NOT NULL CHECK (turno IN ('1er', '2do', '3er')),
+    supervisor TEXT NOT NULL DEFAULT '',
+    asistencia TEXT NOT NULL DEFAULT '' CHECK (asistencia IN ('', 'presente', 'falta')),
+    tipo_falta TEXT NOT NULL DEFAULT '',
+    operador_id INTEGER,
+    operador_numero TEXT NOT NULL DEFAULT '',
+    operador_nombre TEXT NOT NULL DEFAULT '',
+    operador_expertise INTEGER NOT NULL DEFAULT 100,
+    operador_prod_group TEXT NOT NULL DEFAULT '',
+    operador_shift TEXT NOT NULL DEFAULT '',
+    operador_cost_center TEXT NOT NULL DEFAULT '',
+    operador_seniority TEXT NOT NULL DEFAULT '',
+    maquina_id INTEGER,
+    numero_parte_id INTEGER,
+    minutos_trabajados INTEGER NOT NULL DEFAULT 540,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (operador_id) REFERENCES operadores(id) ON DELETE SET NULL,
+    FOREIGN KEY (maquina_id) REFERENCES maquinas(id) ON DELETE RESTRICT,
+    FOREIGN KEY (numero_parte_id) REFERENCES numeros_parte(id) ON DELETE RESTRICT,
+    UNIQUE (fecha, turno, maquina_id, operador_id)
+);
+INSERT INTO asignaciones_turno_new (
+    id, fecha, turno, supervisor, asistencia, tipo_falta, operador_id,
+    operador_numero, operador_nombre, operador_expertise, operador_prod_group,
+    operador_shift, operador_cost_center, operador_seniority,
+    maquina_id, numero_parte_id, minutos_trabajados, created_at
+)
+SELECT
+    a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id,
+    COALESCE(o.numero_empleado, ''), COALESCE(o.nombre, ''), COALESCE(o.porcentaje_expertise, 100),
+    COALESCE(o.prod_group, ''), COALESCE(o.shift, ''), COALESCE(o.cost_center, ''), COALESCE(o.seniority_group, ''),
+    a.maquina_id, a.numero_parte_id, COALESCE(a.minutos_trabajados, 540), a.created_at
+FROM asignaciones_turno a
+LEFT JOIN operadores o ON o.id = a.operador_id;
 DROP TABLE asignaciones_turno;
 ALTER TABLE asignaciones_turno_new RENAME TO asignaciones_turno;
 CREATE INDEX IF NOT EXISTS idx_asignaciones_fecha_turno ON asignaciones_turno (fecha, turno);

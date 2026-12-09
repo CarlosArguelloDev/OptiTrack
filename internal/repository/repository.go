@@ -206,8 +206,20 @@ func (r *Repository) UpdateOperadorExpertise(ctx context.Context, id int64, exp 
 	return translateSQLiteErr(err, "actualizando expertise")
 }
 
-// DeleteOperador elimina un operador por ID.
+// DeleteOperador respalda el snapshot del operador en asignaciones_turno y lo elimina por ID.
+// Gracias a ON DELETE SET NULL, se conserva el historial de pase de lista y máquinas asignadas.
 func (r *Repository) DeleteOperador(ctx context.Context, id int64) error {
+	_, _ = r.db.ExecContext(ctx, `
+UPDATE asignaciones_turno
+SET
+	operador_numero = COALESCE(NULLIF(operador_numero, ''), (SELECT numero_empleado FROM operadores WHERE id = ?)),
+	operador_nombre = COALESCE(NULLIF(operador_nombre, ''), (SELECT nombre FROM operadores WHERE id = ?)),
+	operador_expertise = COALESCE((SELECT porcentaje_expertise FROM operadores WHERE id = ?), operador_expertise),
+	operador_prod_group = COALESCE(NULLIF(operador_prod_group, ''), (SELECT prod_group FROM operadores WHERE id = ?)),
+	operador_shift = COALESCE(NULLIF(operador_shift, ''), (SELECT shift FROM operadores WHERE id = ?)),
+	operador_cost_center = COALESCE(NULLIF(operador_cost_center, ''), (SELECT cost_center FROM operadores WHERE id = ?)),
+	operador_seniority = COALESCE(NULLIF(operador_seniority, ''), (SELECT seniority_group FROM operadores WHERE id = ?))
+WHERE operador_id = ?;`, id, id, id, id, id, id, id, id)
 	_, err := r.db.ExecContext(ctx, `DELETE FROM operadores WHERE id = ?;`, id)
 	return translateSQLiteErr(err, "eliminando operador")
 }
@@ -346,21 +358,62 @@ func (r *Repository) CreateAsignacion(ctx context.Context, a models.AsignacionTu
 	}
 	maqNull := nullInt64(a.MaquinaID)
 	partNull := nullInt64(a.NumeroParteID)
+	snap := r.getOperadorSnapshot(ctx, a.OperadorID)
 	const q = `
-INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO asignaciones_turno (
+	fecha, turno, supervisor, asistencia, tipo_falta, operador_id,
+	operador_numero, operador_nombre, operador_expertise, operador_prod_group,
+	operador_shift, operador_cost_center, operador_seniority,
+	maquina_id, numero_parte_id
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(fecha, turno, maquina_id, operador_id) DO UPDATE SET
 	supervisor = excluded.supervisor,
 	asistencia = excluded.asistencia,
 	tipo_falta = excluded.tipo_falta,
-	numero_parte_id = excluded.numero_parte_id
+	numero_parte_id = excluded.numero_parte_id,
+	operador_numero = excluded.operador_numero,
+	operador_nombre = excluded.operador_nombre,
+	operador_expertise = excluded.operador_expertise,
+	operador_prod_group = excluded.operador_prod_group,
+	operador_shift = excluded.operador_shift,
+	operador_cost_center = excluded.operador_cost_center,
+	operador_seniority = excluded.operador_seniority
 RETURNING id;`
 	var id int64
-	err := r.db.QueryRowContext(ctx, q, a.Fecha, a.Turno, a.Supervisor, asist, tipoFalta, a.OperadorID, maqNull, partNull).Scan(&id)
+	err := r.db.QueryRowContext(ctx, q,
+		a.Fecha, a.Turno, a.Supervisor, asist, tipoFalta, a.OperadorID,
+		snap.Numero, snap.Nombre, snap.Expertise, snap.ProdGroup,
+		snap.Shift, snap.CostCenter, snap.Seniority,
+		maqNull, partNull,
+	).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("creando asignacion: %w", err)
 	}
 	return id, nil
+}
+
+type operadorSnapshot struct {
+	Numero     string
+	Nombre     string
+	Expertise  int
+	ProdGroup  string
+	Shift      string
+	CostCenter string
+	Seniority  string
+}
+
+func (r *Repository) getOperadorSnapshot(ctx context.Context, operadorID int64) operadorSnapshot {
+	snap := operadorSnapshot{Expertise: 100}
+	if operadorID <= 0 {
+		return snap
+	}
+	_ = r.db.QueryRowContext(ctx, `
+SELECT numero_empleado, nombre, porcentaje_expertise, prod_group, shift, cost_center, seniority_group
+FROM operadores WHERE id = ?;`, operadorID).Scan(
+		&snap.Numero, &snap.Nombre, &snap.Expertise, &snap.ProdGroup, &snap.Shift, &snap.CostCenter, &snap.Seniority,
+	)
+	return snap
 }
 
 // SyncPaseListaOperador reemplaza las asignaciones de un operador en (fecha, turno)
@@ -395,6 +448,8 @@ func (r *Repository) SyncPaseListaOperador(ctx context.Context, fecha, turno, su
 		return fmt.Errorf("asistencia inválida: %q", asistencia)
 	}
 
+	snap := r.getOperadorSnapshot(ctx, operadorID)
+
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("iniciando transacción pase de lista: %w", err)
@@ -412,9 +467,19 @@ func (r *Repository) SyncPaseListaOperador(ctx context.Context, fecha, turno, su
 	if asistencia == "falta" {
 		minTrab = 0
 	}
-	const ins = `INSERT INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id, minutos_trabajados) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?);`
+	const ins = `
+INSERT INTO asignaciones_turno (
+	fecha, turno, supervisor, asistencia, tipo_falta, operador_id,
+	operador_numero, operador_nombre, operador_expertise, operador_prod_group,
+	operador_shift, operador_cost_center, operador_seniority,
+	maquina_id, numero_parte_id, minutos_trabajados
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?);`
 	if len(maquinaIDs) == 0 {
-		if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, nil, minTrab); err != nil {
+		if _, err := tx.ExecContext(ctx, ins,
+			fecha, turno, supervisor, asistencia, tipoFalta, operadorID,
+			snap.Numero, snap.Nombre, snap.Expertise, snap.ProdGroup,
+			snap.Shift, snap.CostCenter, snap.Seniority, nil, minTrab,
+		); err != nil {
 			return fmt.Errorf("registrando falta: %w", err)
 		}
 	} else {
@@ -424,7 +489,11 @@ func (r *Repository) SyncPaseListaOperador(ctx context.Context, fecha, turno, su
 				continue
 			}
 			seen[mid] = true
-			if _, err := tx.ExecContext(ctx, ins, fecha, turno, supervisor, asistencia, tipoFalta, operadorID, mid, minTrab); err != nil {
+			if _, err := tx.ExecContext(ctx, ins,
+				fecha, turno, supervisor, asistencia, tipoFalta, operadorID,
+				snap.Numero, snap.Nombre, snap.Expertise, snap.ProdGroup,
+				snap.Shift, snap.CostCenter, snap.Seniority, mid, minTrab,
+			); err != nil {
 				return fmt.Errorf("asignando máquina %d: %w", mid, err)
 			}
 		}
@@ -465,16 +534,23 @@ func (r *Repository) UpdateAsignacionAsistencia(ctx context.Context, id int64, a
 func (r *Repository) GetAsignacionesConDetalles(ctx context.Context, fecha, turno string) ([]models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 480), a.created_at,
-	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, COALESCE(a.operador_id, 0), COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 540), a.created_at,
+	COALESCE(NULLIF(o.numero_empleado, ''), a.operador_numero),
+	COALESCE(NULLIF(o.nombre, ''), a.operador_nombre),
+	COALESCE(o.porcentaje_expertise, a.operador_expertise, 100),
+	COALESCE(NULLIF(o.prod_group, ''), a.operador_prod_group),
+	COALESCE(NULLIF(o.shift, ''), a.operador_shift),
+	COALESCE(NULLIF(o.cost_center, ''), a.operador_cost_center),
+	COALESCE(NULLIF(o.seniority_group, ''), a.operador_seniority),
+	COALESCE(NULLIF(o.centro_costo, ''), a.operador_prod_group),
 	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
 	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
 FROM asignaciones_turno a
-JOIN operadores o ON o.id = a.operador_id
+LEFT JOIN operadores o ON o.id = a.operador_id
 LEFT JOIN maquinas m ON m.id = a.maquina_id
 LEFT JOIN numeros_parte np ON np.id = a.numero_parte_id
 WHERE a.fecha = ? AND a.turno = ?
-ORDER BY COALESCE(m.proceso, '') ASC, COALESCE(m.nombre, '') ASC, o.nombre ASC;`
+ORDER BY COALESCE(m.proceso, '') ASC, COALESCE(m.nombre, '') ASC, COALESCE(NULLIF(o.nombre, ''), a.operador_nombre) ASC;`
 	rows, err := r.db.QueryContext(ctx, q, fecha, turno)
 	if err != nil {
 		return nil, fmt.Errorf("consultando asignaciones (%s, %s): %w", fecha, turno, err)
@@ -622,12 +698,19 @@ func (r *Repository) UpdateAsignacionMinutos(ctx context.Context, id int64, minu
 func (r *Repository) GetAsignacionPorID(ctx context.Context, id int64) (models.AsignacionDetalle, error) {
 	const q = `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 480), a.created_at,
-	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, COALESCE(a.operador_id, 0), COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 540), a.created_at,
+	COALESCE(NULLIF(o.numero_empleado, ''), a.operador_numero),
+	COALESCE(NULLIF(o.nombre, ''), a.operador_nombre),
+	COALESCE(o.porcentaje_expertise, a.operador_expertise, 100),
+	COALESCE(NULLIF(o.prod_group, ''), a.operador_prod_group),
+	COALESCE(NULLIF(o.shift, ''), a.operador_shift),
+	COALESCE(NULLIF(o.cost_center, ''), a.operador_cost_center),
+	COALESCE(NULLIF(o.seniority_group, ''), a.operador_seniority),
+	COALESCE(NULLIF(o.centro_costo, ''), a.operador_prod_group),
 	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
 	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
 FROM asignaciones_turno a
-JOIN operadores o ON o.id = a.operador_id
+LEFT JOIN operadores o ON o.id = a.operador_id
 LEFT JOIN maquinas m ON m.id = a.maquina_id
 LEFT JOIN numeros_parte np ON np.id = a.numero_parte_id
 WHERE a.id = ?;`
@@ -672,10 +755,19 @@ LIMIT 1;`
 	}
 
 	const copySQL = `
-INSERT OR IGNORE INTO asignaciones_turno (fecha, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id)
-SELECT ?, turno, supervisor, asistencia, tipo_falta, operador_id, maquina_id, numero_parte_id
+INSERT OR IGNORE INTO asignaciones_turno (
+	fecha, turno, supervisor, asistencia, tipo_falta, operador_id,
+	operador_numero, operador_nombre, operador_expertise, operador_prod_group,
+	operador_shift, operador_cost_center, operador_seniority,
+	maquina_id, numero_parte_id, minutos_trabajados
+)
+SELECT
+	?, turno, supervisor, asistencia, tipo_falta, operador_id,
+	operador_numero, operador_nombre, operador_expertise, operador_prod_group,
+	operador_shift, operador_cost_center, operador_seniority,
+	maquina_id, numero_parte_id, minutos_trabajados
 FROM asignaciones_turno src
-WHERE src.fecha = ? AND src.turno = ?
+WHERE src.fecha = ? AND src.turno = ? AND src.operador_id IS NOT NULL
   AND NOT EXISTS (
     SELECT 1 FROM asignaciones_turno dst
     WHERE dst.fecha = ? AND dst.turno = ? AND dst.operador_id = src.operador_id
@@ -693,12 +785,19 @@ WHERE src.fecha = ? AND src.turno = ?
 func (r *Repository) GetAsignacionesPorRango(ctx context.Context, fechaInicio, fechaFin, turno string) ([]models.AsignacionDetalle, error) {
 	q := `
 SELECT
-	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, a.operador_id, COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 480), a.created_at,
-	o.numero_empleado, o.nombre, o.porcentaje_expertise, o.prod_group, o.shift, o.cost_center, o.seniority_group, o.centro_costo,
+	a.id, a.fecha, a.turno, a.supervisor, a.asistencia, a.tipo_falta, COALESCE(a.operador_id, 0), COALESCE(a.maquina_id, 0), COALESCE(a.numero_parte_id, 0), COALESCE(a.minutos_trabajados, 540), a.created_at,
+	COALESCE(NULLIF(o.numero_empleado, ''), a.operador_numero),
+	COALESCE(NULLIF(o.nombre, ''), a.operador_nombre),
+	COALESCE(o.porcentaje_expertise, a.operador_expertise, 100),
+	COALESCE(NULLIF(o.prod_group, ''), a.operador_prod_group),
+	COALESCE(NULLIF(o.shift, ''), a.operador_shift),
+	COALESCE(NULLIF(o.cost_center, ''), a.operador_cost_center),
+	COALESCE(NULLIF(o.seniority_group, ''), a.operador_seniority),
+	COALESCE(NULLIF(o.centro_costo, ''), a.operador_prod_group),
 	COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
 	COALESCE(np.codigo, ''), COALESCE(np.pz_hora_estandar, 0), COALESCE(np.cavidades, 1), COALESCE(np.brands_hora, 0)
 FROM asignaciones_turno a
-JOIN operadores o ON o.id = a.operador_id
+LEFT JOIN operadores o ON o.id = a.operador_id
 LEFT JOIN maquinas m ON m.id = a.maquina_id
 LEFT JOIN numeros_parte np ON np.id = a.numero_parte_id
 WHERE a.fecha >= ? AND a.fecha <= ?`
@@ -707,7 +806,7 @@ WHERE a.fecha >= ? AND a.fecha <= ?`
 		q += ` AND a.turno = ?`
 		args = append(args, turno)
 	}
-	q += ` ORDER BY a.fecha ASC, a.turno ASC, o.nombre ASC;`
+	q += ` ORDER BY a.fecha ASC, a.turno ASC, COALESCE(NULLIF(o.nombre, ''), a.operador_nombre) ASC;`
 
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
@@ -748,11 +847,11 @@ func (r *Repository) ListParosDetallados(ctx context.Context, fecha, turno strin
 SELECT
 	rp.id, rp.asignacion_id, a.fecha, a.turno,
 	COALESCE(a.maquina_id, 0), COALESCE(m.nombre, ''), COALESCE(m.proceso, ''),
-	a.operador_id, o.nombre, o.numero_empleado,
+	COALESCE(a.operador_id, 0), COALESCE(NULLIF(o.nombre, ''), a.operador_nombre), COALESCE(NULLIF(o.numero_empleado, ''), a.operador_numero),
 	rp.bloque_horario, rp.categoria_paro, rp.es_justificado, rp.minutos, rp.comentarios, rp.created_at
 FROM registros_paros rp
 JOIN asignaciones_turno a ON a.id = rp.asignacion_id
-JOIN operadores o ON o.id = a.operador_id
+LEFT JOIN operadores o ON o.id = a.operador_id
 LEFT JOIN maquinas m ON m.id = a.maquina_id
 WHERE a.fecha = ? AND a.turno = ?`
 	args := []any{fecha, turno}

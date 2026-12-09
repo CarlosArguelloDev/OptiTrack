@@ -294,17 +294,6 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 		t.Fatalf("ServePaseLista falló separación o filtro múltiple: code=%d", recPaseView.Code)
 	}
 
-	// 4. Intentar eliminar operador con asignación => mensaje amigable de FK
-	reqDel := httptest.NewRequest(http.MethodDelete, "/catalogos/operadores/1", nil)
-	reqDel.SetPathValue("id", "1")
-	reqDel.Header.Set("HX-Request", "true")
-	reqDel.Header.Set("HX-Target", "tabla-operadores")
-	recDel := httptest.NewRecorder()
-	cats.DeleteOperador(recDel, reqDel)
-	if recDel.Code != http.StatusOK || !strings.Contains(recDel.Body.String(), "asignaciones de turno registradas") {
-		t.Fatalf("DeleteOperador con FK debería devolver mensaje amigable, code=%d body=%s", recDel.Code, recDel.Body.String())
-	}
-
 	// 5. Filtros del dashboard (proceso, estado, q)
 	reqFilt := httptest.NewRequest(http.MethodGet, "/?fecha=2026-10-16&turno=1er&proceso=Confection&estado=verde&q=CK+TEST", nil)
 	recFilt := httptest.NewRecorder()
@@ -334,6 +323,18 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	reqDelAsig := httptest.NewRequest(http.MethodDelete, "/asignaciones/2?fecha=2026-10-17&turno=1er", nil)
 	reqDelAsig.SetPathValue("id", "2")
 	recDelAsig := httptest.NewRecorder()
+	dash.DeleteAsignacion(recDelAsig, reqDelAsig)
+
+	// 8. Eliminar operador con asignación => elimina el operador pero conserva el historial de pase de lista y máquinas
+	reqDel := httptest.NewRequest(http.MethodDelete, "/catalogos/operadores/1", nil)
+	reqDel.SetPathValue("id", "1")
+	reqDel.Header.Set("HX-Request", "true")
+	reqDel.Header.Set("HX-Target", "tabla-operadores")
+	recDel := httptest.NewRecorder()
+	cats.DeleteOperador(recDel, reqDel)
+	if recDel.Code != http.StatusOK || !strings.Contains(recDel.Body.String(), "Operador eliminado.") {
+		t.Fatalf("DeleteOperador debería eliminar el operador conservando historial, code=%d body=%s", recDel.Code, recDel.Body.String())
+	}
 	dash.DeleteAsignacion(recDelAsig, reqDelAsig)
 	if recDelAsig.Code != http.StatusOK || !strings.Contains(recDelAsig.Body.String(), "Asignación eliminada") {
 		t.Fatalf("DeleteAsignacion falló: code=%d", recDelAsig.Code)
@@ -659,5 +660,54 @@ func TestSimuladorHoraPorHoraYNombreOPTA(t *testing.T) {
 		if !gotMins[m] {
 			t.Fatalf("falta paro simulado con %d min efectivos en %+v", m, paros)
 		}
+	}
+}
+
+func TestEliminarOperadorConservaPaseListaYMaquinas(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+
+	repo := repository.New(conn)
+	ctx := t.Context()
+
+	if err := repo.CreateOperador(ctx, models.Operador{
+		NumeroEmpleado:      "32609999",
+		Nombre:              "OPERADOR TEMPORAL",
+		ProdGroup:           "OPM_PROD_CK_A",
+		Shift:               "A",
+		CostCenter:          "Confection",
+		SeniorityGroup:      "1+ YEAR",
+		PorcentajeExpertise: 100,
+	}); err != nil {
+		t.Fatalf("CreateOperador: %v", err)
+	}
+	if err := repo.CreateMaquina(ctx, models.Maquina{Nombre: "CK UBS99", Proceso: "Confection"}); err != nil {
+		t.Fatalf("CreateMaquina: %v", err)
+	}
+	ops, _ := repo.ListOperadores(ctx)
+	maqs, _ := repo.ListMaquinas(ctx)
+	if err := repo.SyncPaseListaOperador(ctx, "2026-12-09", "1er", "SUP", "presente", "", ops[0].ID, []int64{maqs[0].ID}); err != nil {
+		t.Fatalf("SyncPaseListaOperador: %v", err)
+	}
+
+	if err := repo.DeleteOperador(ctx, ops[0].ID); err != nil {
+		t.Fatalf("DeleteOperador: %v", err)
+	}
+
+	asigs, err := repo.GetAsignacionesConDetalles(ctx, "2026-12-09", "1er")
+	if err != nil {
+		t.Fatalf("GetAsignacionesConDetalles: %v", err)
+	}
+	if len(asigs) != 1 {
+		t.Fatalf("esperada 1 asignación conservada tras eliminar operador, got %d", len(asigs))
+	}
+	if asigs[0].OperadorNumero != "32609999" || asigs[0].OperadorNombre != "OPERADOR TEMPORAL" || asigs[0].MaquinaNombre != "CK UBS99" {
+		t.Fatalf("snapshot perdido tras eliminar operador: %+v", asigs[0])
 	}
 }
