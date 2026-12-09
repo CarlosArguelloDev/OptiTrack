@@ -552,11 +552,11 @@ func TestDashboardConfirmacionesMultiMaquinaOEE(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Vulcanized (240 min trabajados, 216 min ganados => dividido entre 3 máquinas => 72 min ganados / 80 min => 90% ef por máquina)
+	// Vulcanized (3 prensas × 240 min = 720 min capacidad máquina, 648 min ganados => 216 min / 240 min => 90% ef por prensa)
 	if err := repo.InsertConfirmacionSAP(ctx, models.ConfirmacionSAP{
 		ConfNo: "200", Counter: 1, Fecha: "2026-12-01", Turno: "1er",
 		HoraLocal: "10:00:00", BloqueHorario: "09:00-10:00", Proceso: "Vulcanized",
-		OperadorNumero: "3002", PzOK: 60, PzScrap: 0, Brands: 3, MinutosEstandar: 216,
+		OperadorNumero: "3002", PzOK: 60, PzScrap: 0, Brands: 3, MinutosEstandar: 648,
 	}); err != nil {
 		t.Fatal(err)
 	}

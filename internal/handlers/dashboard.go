@@ -739,6 +739,10 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 						minBloque := dur * 60.0
 						minGanadosBloque := ba.minEst / div
 						tiempoRealBloque := minBloque / div
+						if asig.MaquinaProceso == "Vulcanized" {
+							// Eficiencia de máquina: cada prensa dispone del bloque completo (ej. 60 min).
+							tiempoRealBloque = minBloque
+						}
 						celda.ProductividadNeta = kpi.CalcularEficienciaConfirmaciones(minGanadosBloque, tiempoRealBloque, float64(celda.MinutosParoJustificado), asig.OperadorExpertise)
 						celda.OEE = kpi.CalcularOEEConfirmaciones(celda.PzOK, celda.PzScrap, minGanadosBloque, tiempoRealBloque, float64(celda.MinutosParoTotal), float64(celda.MinutosParoJustificado), asig.OperadorExpertise)
 						celda.Semaforo = kpi.Semaforo(celda.ProductividadNeta, true)
@@ -771,6 +775,10 @@ func (h *DashboardHandler) buildDashboardData(ctx context.Context, f filtroDashb
 			div := float64(nMaqOp)
 			minGanadosMaq := confSum.totalMinEst / div
 			tiempoRealMaq := baseMin / div
+			if asig.MaquinaProceso == "Vulcanized" {
+				// Eficiencia de máquina: cada prensa dispone de los minutos completos del turno (ej. 540 min).
+				tiempoRealMaq = baseMin
+			}
 			fila.ProductividadTurno = kpi.CalcularEficienciaConfirmaciones(minGanadosMaq, tiempoRealMaq, float64(fila.TotalMinParoJust), asig.OperadorExpertise)
 			fila.OEETurno = kpi.CalcularOEEConfirmaciones(fila.TotalPzOK, fila.TotalScrap, minGanadosMaq, tiempoRealMaq, float64(fila.TotalMinParoTotal), float64(fila.TotalMinParoJust), asig.OperadorExpertise)
 			fila.SemaforoTurno = kpi.Semaforo(fila.ProductividadTurno, true)
