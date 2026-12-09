@@ -257,6 +257,7 @@ func parseOperadorForm(r *http.Request) (models.Operador, string, string, string
 	costCenter := strings.TrimSpace(r.FormValue("cost_center"))
 	sen := strings.TrimSpace(r.FormValue("seniority_group"))
 	gender := strings.TrimSpace(r.FormValue("gender"))
+	fechaIngreso := strings.TrimSpace(r.FormValue("fecha_ingreso"))
 	pos := strings.TrimSpace(r.FormValue("position"))
 	fullCC := strings.TrimSpace(r.FormValue("full_cost_center"))
 	if fullCC == "" && cc != "" && costCenter != "" {
@@ -273,6 +274,7 @@ func parseOperadorForm(r *http.Request) (models.Operador, string, string, string
 		NumeroEmpleado:      num,
 		Nombre:              nombre,
 		Gender:              gender,
+		FechaIngreso:        fechaIngreso,
 		SeniorityGroup:      sen,
 		ProdGroup:           pg,
 		Shift:               sh,

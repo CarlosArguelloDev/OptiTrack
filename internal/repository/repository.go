@@ -53,13 +53,14 @@ func (r *Repository) UpsertOperador(ctx context.Context, exec SQLExecutor, op mo
 	}
 	const q = `
 INSERT INTO operadores (
-	numero_empleado, nombre, gender, seniority_group, prod_group, shift,
+	numero_empleado, nombre, gender, fecha_ingreso, seniority_group, prod_group, shift,
 	position, cc, cost_center, full_cost_center, centro_costo, porcentaje_expertise
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(numero_empleado) DO UPDATE SET
 	nombre = excluded.nombre,
 	gender = CASE WHEN excluded.gender <> '' THEN excluded.gender ELSE operadores.gender END,
+	fecha_ingreso = CASE WHEN excluded.fecha_ingreso <> '' THEN excluded.fecha_ingreso ELSE operadores.fecha_ingreso END,
 	seniority_group = CASE WHEN excluded.seniority_group <> '' THEN excluded.seniority_group ELSE operadores.seniority_group END,
 	prod_group = CASE WHEN excluded.prod_group <> '' THEN excluded.prod_group ELSE operadores.prod_group END,
 	shift = CASE WHEN excluded.shift <> '' THEN excluded.shift ELSE operadores.shift END,
@@ -69,7 +70,7 @@ ON CONFLICT(numero_empleado) DO UPDATE SET
 	full_cost_center = CASE WHEN excluded.full_cost_center <> '' THEN excluded.full_cost_center ELSE operadores.full_cost_center END,
 	centro_costo = CASE WHEN excluded.centro_costo <> '' THEN excluded.centro_costo ELSE operadores.centro_costo END;`
 	_, err := exec.ExecContext(ctx, q,
-		op.NumeroEmpleado, op.Nombre, op.Gender, op.SeniorityGroup, op.ProdGroup, op.Shift,
+		op.NumeroEmpleado, op.Nombre, op.Gender, op.FechaIngreso, op.SeniorityGroup, op.ProdGroup, op.Shift,
 		op.Position, op.CC, op.CostCenter, op.FullCostCenter, ccLegacy, exp,
 	)
 	if err != nil {
@@ -130,7 +131,7 @@ func (r *Repository) ListOperadores(ctx context.Context) ([]models.Operador, err
 // SearchOperadores filtra operadores por número de empleado, nombre, prod_group o cost_center.
 func (r *Repository) SearchOperadores(ctx context.Context, q string) ([]models.Operador, error) {
 	const base = `
-SELECT id, numero_empleado, nombre, gender, seniority_group, prod_group, shift,
+SELECT id, numero_empleado, nombre, gender, fecha_ingreso, seniority_group, prod_group, shift,
        position, cc, cost_center, full_cost_center, centro_costo, porcentaje_expertise, created_at
 FROM operadores`
 	var rows *sql.Rows
@@ -150,7 +151,7 @@ FROM operadores`
 	for rows.Next() {
 		var o models.Operador
 		if err := rows.Scan(
-			&o.ID, &o.NumeroEmpleado, &o.Nombre, &o.Gender, &o.SeniorityGroup, &o.ProdGroup, &o.Shift,
+			&o.ID, &o.NumeroEmpleado, &o.Nombre, &o.Gender, &o.FechaIngreso, &o.SeniorityGroup, &o.ProdGroup, &o.Shift,
 			&o.Position, &o.CC, &o.CostCenter, &o.FullCostCenter, &o.CentroCosto, &o.PorcentajeExpertise, &o.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("escaneando operador: %w", err)
@@ -169,11 +170,11 @@ func (r *Repository) CreateOperador(ctx context.Context, op models.Operador) err
 	}
 	const q = `
 INSERT INTO operadores (
-	numero_empleado, nombre, gender, seniority_group, prod_group, shift,
+	numero_empleado, nombre, gender, fecha_ingreso, seniority_group, prod_group, shift,
 	position, cc, cost_center, full_cost_center, centro_costo, porcentaje_expertise
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`
 	_, err := r.db.ExecContext(ctx, q,
-		op.NumeroEmpleado, op.Nombre, op.Gender, op.SeniorityGroup, op.ProdGroup, op.Shift,
+		op.NumeroEmpleado, op.Nombre, op.Gender, op.FechaIngreso, op.SeniorityGroup, op.ProdGroup, op.Shift,
 		op.Position, op.CC, op.CostCenter, op.FullCostCenter, ccLegacy, exp,
 	)
 	return translateSQLiteErr(err, "creando operador")
@@ -188,11 +189,11 @@ func (r *Repository) UpdateOperador(ctx context.Context, op models.Operador) err
 	}
 	const q = `
 UPDATE operadores SET
-	numero_empleado = ?, nombre = ?, gender = ?, seniority_group = ?, prod_group = ?, shift = ?,
+	numero_empleado = ?, nombre = ?, gender = ?, fecha_ingreso = ?, seniority_group = ?, prod_group = ?, shift = ?,
 	position = ?, cc = ?, cost_center = ?, full_cost_center = ?, centro_costo = ?, porcentaje_expertise = ?
 WHERE id = ?;`
 	_, err := r.db.ExecContext(ctx, q,
-		op.NumeroEmpleado, op.Nombre, op.Gender, op.SeniorityGroup, op.ProdGroup, op.Shift,
+		op.NumeroEmpleado, op.Nombre, op.Gender, op.FechaIngreso, op.SeniorityGroup, op.ProdGroup, op.Shift,
 		op.Position, op.CC, op.CostCenter, op.FullCostCenter, ccLegacy, exp, op.ID,
 	)
 	return translateSQLiteErr(err, "actualizando operador")

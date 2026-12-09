@@ -15,6 +15,7 @@
         </th>
         <th data-col="Nómina" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[105px]">Nómina</th>
         <th data-col="Nombre" class="dg-th dg-pin px-3 py-2.5 text-left min-w-[215px]">Nombre</th>
+        <th data-col="Fecha Ingreso" class="dg-th px-3 py-2.5 text-left min-w-[110px]">Fecha Ingreso</th>
         <th data-col="Seniority" class="dg-th px-3 py-2.5 text-left min-w-[125px]">Seniority</th>
         <th data-col="Prod_Group" class="dg-th px-3 py-2.5 text-left min-w-[140px]">Prod_Group</th>
         <th data-col="Shift" class="dg-th px-3 py-2.5 text-center min-w-[80px]">Shift</th>
@@ -26,7 +27,7 @@
     <tbody class="divide-y divide-slate-200/70">
       {{if eq (len .Operadores) 0}}
       <tr>
-        <td colspan="9" class="px-4 py-8 text-center text-slate-500">No se encontraron operadores.</td>
+        <td colspan="10" class="px-4 py-8 text-center text-slate-500">No se encontraron operadores.</td>
       </tr>
       {{end}}
       {{range .Operadores}}
@@ -38,6 +39,7 @@
           <div class="text-slate-900 font-semibold">{{.Nombre}}</div>
           <div class="text-[10px] text-slate-400">{{if .Gender}}{{.Gender}}{{end}}{{if .Position}} · {{.Position}}{{end}}</div>
         </td>
+        <td class="px-3 py-2.5 font-mono text-slate-600 whitespace-nowrap">{{if .FechaIngreso}}{{.FechaIngreso}}{{else}}—{{end}}</td>
         <td class="px-3 py-2.5" data-group-val="{{.SeniorityGroup}}">
           {{if .SeniorityGroup}}<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">{{.SeniorityGroup}}</span>{{else}}—{{end}}
         </td>
@@ -67,7 +69,7 @@
         </td>
         <td class="px-3 py-2.5 text-right space-x-2.5 whitespace-nowrap">
           <button type="button"
-                  onclick="abrirModalOperador('{{.ID}}', '{{.NumeroEmpleado}}', '{{.Nombre}}', '{{.Gender}}', '{{.SeniorityGroup}}', '{{.ProdGroup}}', '{{.Shift}}', '{{.Position}}', '{{.CC}}', '{{.CostCenter}}', '{{.PorcentajeExpertise}}')"
+                  onclick="abrirModalOperador('{{.ID}}', '{{.NumeroEmpleado}}', '{{.Nombre}}', '{{.Gender}}', '{{.SeniorityGroup}}', '{{.ProdGroup}}', '{{.Shift}}', '{{.Position}}', '{{.CC}}', '{{.CostCenter}}', '{{.PorcentajeExpertise}}', '{{.FechaIngreso}}')"
                   class="text-[#005596] hover:underline font-semibold cursor-pointer">Editar</button>
           <button type="button"
                   hx-delete="/catalogos/operadores/{{.ID}}?q={{$.Query}}&nivel={{$.Nivel}}"

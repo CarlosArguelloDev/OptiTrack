@@ -47,6 +47,7 @@ func Migrate(conn *sql.DB) error {
 	}{
 		{"porcentaje_expertise", "INTEGER NOT NULL DEFAULT 100"},
 		{"gender", "TEXT NOT NULL DEFAULT ''"},
+		{"fecha_ingreso", "TEXT NOT NULL DEFAULT ''"},
 		{"seniority_group", "TEXT NOT NULL DEFAULT ''"},
 		{"prod_group", "TEXT NOT NULL DEFAULT ''"},
 		{"shift", "TEXT NOT NULL DEFAULT ''"},

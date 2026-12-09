@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS operadores (
     numero_empleado TEXT NOT NULL UNIQUE,
     nombre TEXT NOT NULL,
     gender TEXT NOT NULL DEFAULT '',
+    fecha_ingreso TEXT NOT NULL DEFAULT '',
     seniority_group TEXT NOT NULL DEFAULT '',
     prod_group TEXT NOT NULL DEFAULT '',
     shift TEXT NOT NULL DEFAULT '',

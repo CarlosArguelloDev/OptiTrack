@@ -6,6 +6,7 @@ type Operador struct {
 	NumeroEmpleado      string `json:"numero_empleado"`
 	Nombre              string `json:"nombre"`
 	Gender              string `json:"gender"`
+	FechaIngreso        string `json:"fecha_ingreso"`
 	SeniorityGroup      string `json:"seniority_group"`
 	ProdGroup           string `json:"prod_group"`
 	Shift               string `json:"shift"`

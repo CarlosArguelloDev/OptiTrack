@@ -114,6 +114,7 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	opForm := url.Values{
 		"numero_empleado":      {"99001"},
 		"nombre":               {"APRENDIZ TEST"},
+		"fecha_ingreso":        {"2024-03-04"},
 		"prod_group":           {"OPM_PROD_CK_A"},
 		"shift":                {"A"},
 		"cost_center":          {"Confection"},
@@ -126,7 +127,7 @@ func TestCatalogosCRUDAndAprendizExpertise(t *testing.T) {
 	req.Header.Set("HX-Target", "tabla-operadores")
 	rec := httptest.NewRecorder()
 	cats.CreateOperador(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "APRENDIZ TEST") || !strings.Contains(rec.Body.String(), "60%") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "APRENDIZ TEST") || !strings.Contains(rec.Body.String(), "60%") || !strings.Contains(rec.Body.String(), "2024-03-04") {
 		t.Fatalf("CreateOperador falló: code=%d body=%s", rec.Code, rec.Body.String())
 	}
 
