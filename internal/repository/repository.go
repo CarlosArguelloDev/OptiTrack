@@ -986,3 +986,108 @@ func (r *Repository) DeleteParosFechaTurno(ctx context.Context, fecha, turno str
 	_, err := r.db.ExecContext(ctx, `DELETE FROM paros_maquina WHERE fecha = ? AND turno = ?;`, fecha, turno)
 	return err
 }
+
+// SearchConfirmacionesSAP consulta confirmaciones_sap con filtros y paginación (50 por página por defecto).
+func (r *Repository) SearchConfirmacionesSAP(ctx context.Context, f models.ConfirmacionSAPFiltro) (models.ConfirmacionesSAPPage, error) {
+	pageSize := f.PageSize
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 50
+	}
+	page := f.Page
+	if page < 1 {
+		page = 1
+	}
+
+	var conds []string
+	var args []any
+	if s := strings.TrimSpace(f.FechaInicio); s != "" {
+		conds = append(conds, "c.fecha >= ?")
+		args = append(args, s)
+	}
+	if s := strings.TrimSpace(f.FechaFin); s != "" {
+		conds = append(conds, "c.fecha <= ?")
+		args = append(args, s)
+	}
+	if s := strings.TrimSpace(f.Turno); s != "" {
+		conds = append(conds, "c.turno = ?")
+		args = append(args, s)
+	}
+	if s := strings.TrimSpace(f.Proceso); s != "" {
+		conds = append(conds, "c.proceso = ?")
+		args = append(args, s)
+	}
+	if s := strings.TrimSpace(f.Bloque); s != "" {
+		conds = append(conds, "c.bloque_horario = ?")
+		args = append(args, s)
+	}
+	if q := strings.TrimSpace(f.Query); q != "" {
+		like := "%" + q + "%"
+		conds = append(conds, `(c.operador_numero LIKE ? OR COALESCE(o.nombre, '') LIKE ? OR c.conf_no LIKE ? OR c.work_ctr LIKE ? OR c.material LIKE ? OR c.descripcion LIKE ?)`)
+		args = append(args, like, like, like, like, like, like)
+	}
+
+	whereSQL := ""
+	if len(conds) > 0 {
+		whereSQL = " WHERE " + strings.Join(conds, " AND ")
+	}
+
+	res := models.ConfirmacionesSAPPage{
+		Page:     page,
+		PageSize: pageSize,
+	}
+
+	const joinSQL = `FROM confirmaciones_sap c LEFT JOIN operadores o ON o.numero_empleado = c.operador_numero`
+	aggQ := `SELECT COUNT(*), COALESCE(SUM(c.pz_ok), 0), COALESCE(SUM(c.pz_scrap), 0), COALESCE(SUM(c.minutos_estandar), 0), COALESCE(SUM(c.kg), 0) ` + joinSQL + whereSQL + `;`
+	if err := r.db.QueryRowContext(ctx, aggQ, args...).Scan(
+		&res.Total, &res.TotalPzOK, &res.TotalScrap, &res.TotalMinEst, &res.TotalKG,
+	); err != nil {
+		return res, fmt.Errorf("contando confirmaciones_sap: %w", err)
+	}
+
+	if res.Total == 0 {
+		res.TotalPages = 1
+		res.Page = 1
+		return res, nil
+	}
+
+	res.TotalPages = (res.Total + pageSize - 1) / pageSize
+	if res.Page > res.TotalPages {
+		res.Page = res.TotalPages
+	}
+	offset := (res.Page - 1) * pageSize
+	res.StartRow = offset + 1
+	res.EndRow = offset + pageSize
+	if res.EndRow > res.Total {
+		res.EndRow = res.Total
+	}
+
+	listQ := `
+SELECT
+	c.id, c.conf_no, c.counter, c.fecha, c.turno, c.hora_local, c.bloque_horario,
+	c.proceso, c.work_ctr, c.material, c.descripcion, c.operador_numero,
+	c.pz_ok, c.pz_scrap, c.brands, c.minutos_estandar, c.kg, c.created_at,
+	COALESCE(o.nombre, '')
+` + joinSQL + whereSQL + ` ORDER BY c.fecha DESC, c.hora_local DESC, c.id DESC LIMIT ? OFFSET ?;`
+
+	listArgs := append(append([]any{}, args...), pageSize, offset)
+	rows, err := r.db.QueryContext(ctx, listQ, listArgs...)
+	if err != nil {
+		return res, fmt.Errorf("listando confirmaciones_sap paginadas: %w", err)
+	}
+	defer rows.Close()
+
+	res.Rows = make([]models.ConfirmacionSAPRow, 0, pageSize)
+	for rows.Next() {
+		var row models.ConfirmacionSAPRow
+		if err := rows.Scan(
+			&row.ID, &row.ConfNo, &row.Counter, &row.Fecha, &row.Turno, &row.HoraLocal, &row.BloqueHorario,
+			&row.Proceso, &row.WorkCtr, &row.Material, &row.Descripcion, &row.OperadorNumero,
+			&row.PzOK, &row.PzScrap, &row.Brands, &row.MinutosEstandar, &row.KG, &row.CreatedAt,
+			&row.OperadorNombre,
+		); err != nil {
+			return res, fmt.Errorf("escaneando fila confirmacion_sap: %w", err)
+		}
+		res.Rows = append(res.Rows, row)
+	}
+	return res, rows.Err()
+}

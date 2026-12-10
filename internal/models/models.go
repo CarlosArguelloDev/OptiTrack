@@ -339,3 +339,36 @@ type ParoMaquina struct {
 	Minutos                  int    `json:"minutos"`
 	CreatedAt                string `json:"created_at"`
 }
+
+// ConfirmacionSAPFiltro define los filtros y paginación para consultar confirmaciones_sap.
+type ConfirmacionSAPFiltro struct {
+	FechaInicio string
+	FechaFin    string
+	Turno       string
+	Proceso     string
+	Bloque      string
+	Query       string
+	Page        int
+	PageSize    int
+}
+
+// ConfirmacionSAPRow incluye la confirmación SAP y el nombre del operador si existe.
+type ConfirmacionSAPRow struct {
+	ConfirmacionSAP
+	OperadorNombre string `json:"operador_nombre"`
+}
+
+// ConfirmacionesSAPPage contiene una página de confirmaciones SAP y sus totales agregados.
+type ConfirmacionesSAPPage struct {
+	Rows        []ConfirmacionSAPRow
+	Total       int
+	TotalPzOK   int
+	TotalScrap  int
+	TotalMinEst float64
+	TotalKG     float64
+	Page        int
+	PageSize    int
+	TotalPages  int
+	StartRow    int
+	EndRow      int
+}

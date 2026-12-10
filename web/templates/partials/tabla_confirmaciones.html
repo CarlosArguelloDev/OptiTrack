@@ -1,0 +1,104 @@
+{{define "tabla_confirmaciones.html"}}
+<!-- Totales del filtro actual -->
+<div class="grid grid-cols-2 sm:grid-cols-5 gap-3 px-4 py-3 border-b border-slate-200/80 bg-slate-50/70 text-xs">
+  <div class="rounded-xl border border-slate-200/70 bg-white px-3 py-2">
+    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Registros</div>
+    <div class="mt-0.5 text-base font-bold text-slate-900 tabular-nums">{{.PageData.Total}}</div>
+  </div>
+  <div class="rounded-xl border border-slate-200/70 bg-white px-3 py-2">
+    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Piezas OK</div>
+    <div class="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">{{.PageData.TotalPzOK}}</div>
+  </div>
+  <div class="rounded-xl border border-slate-200/70 bg-white px-3 py-2">
+    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Scrap</div>
+    <div class="mt-0.5 text-base font-bold text-[#E31E24] tabular-nums">{{.PageData.TotalScrap}}</div>
+  </div>
+  <div class="rounded-xl border border-slate-200/70 bg-white px-3 py-2">
+    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Min. Estándar</div>
+    <div class="mt-0.5 text-base font-bold text-[#005596] tabular-nums">{{printf "%.2f" .PageData.TotalMinEst}}</div>
+  </div>
+  <div class="rounded-xl border border-slate-200/70 bg-white px-3 py-2 col-span-2 sm:col-span-1">
+    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">KG Totales</div>
+    <div class="mt-0.5 text-base font-bold text-slate-800 tabular-nums">{{printf "%.2f" .PageData.TotalKG}}</div>
+  </div>
+</div>
+
+<div class="overflow-x-auto">
+  <table class="min-w-full border-collapse text-xs">
+    <thead>
+      <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+        <th class="px-3 py-2.5 text-left whitespace-nowrap">Fecha</th>
+        <th class="px-3 py-2.5 text-left whitespace-nowrap">Hora</th>
+        <th class="px-3 py-2.5 text-center whitespace-nowrap">Turno</th>
+        <th class="px-3 py-2.5 text-left whitespace-nowrap">Bloque</th>
+        <th class="px-3 py-2.5 text-left whitespace-nowrap">Proceso</th>
+        <th class="px-3 py-2.5 text-left whitespace-nowrap">Work Ctr</th>
+        <th class="px-3 py-2.5 text-left whitespace-nowrap">Nómina</th>
+        <th class="px-3 py-2.5 text-left min-w-[180px]">Operador</th>
+        <th class="px-3 py-2.5 text-left whitespace-nowrap">Orden / Conf.</th>
+        <th class="px-3 py-2.5 text-left min-w-[180px]">Descripción</th>
+        <th class="px-3 py-2.5 text-right whitespace-nowrap">Pz OK</th>
+        <th class="px-3 py-2.5 text-right whitespace-nowrap">Scrap</th>
+        <th class="px-3 py-2.5 text-right whitespace-nowrap">Min. Est.</th>
+        <th class="px-3 py-2.5 text-right whitespace-nowrap">KG</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200/70">
+      {{if eq (len .PageData.Rows) 0}}
+      <tr>
+        <td colspan="14" class="px-4 py-10 text-center text-slate-500">No hay confirmaciones SAP que coincidan con estos filtros.</td>
+      </tr>
+      {{end}}
+      {{range .PageData.Rows}}
+      <tr class="hover:bg-slate-50/80 transition-colors">
+        <td class="px-3 py-2 font-mono text-slate-700 whitespace-nowrap">{{.Fecha}}</td>
+        <td class="px-3 py-2 font-mono text-slate-700 whitespace-nowrap">{{.HoraLocal}}</td>
+        <td class="px-3 py-2 text-center whitespace-nowrap">
+          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{{.Turno}}</span>
+        </td>
+        <td class="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">{{.BloqueHorario}}</td>
+        <td class="px-3 py-2 whitespace-nowrap">
+          {{if eq .Proceso "Confection"}}
+          <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">Confection</span>
+          {{else}}
+          <span class="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700">Vulcanized</span>
+          {{end}}
+        </td>
+        <td class="px-3 py-2 font-mono font-semibold text-slate-800 whitespace-nowrap">{{.WorkCtr}}</td>
+        <td class="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">{{.OperadorNumero}}</td>
+        <td class="px-3 py-2 text-slate-800 whitespace-nowrap">{{if .OperadorNombre}}{{.OperadorNombre}}{{else}}<span class="text-slate-400">—</span>{{end}}</td>
+        <td class="px-3 py-2 font-mono text-[11px] text-slate-600 whitespace-nowrap">{{.ConfNo}} <span class="text-slate-400">#{{.Counter}}</span></td>
+        <td class="px-3 py-2 text-slate-700 whitespace-nowrap">{{.Descripcion}}</td>
+        <td class="px-3 py-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">{{.PzOK}}</td>
+        <td class="px-3 py-2 text-right tabular-nums whitespace-nowrap {{if gt .PzScrap 0}}font-bold text-[#E31E24]{{else}}text-slate-400{{end}}">{{.PzScrap}}</td>
+        <td class="px-3 py-2 text-right font-semibold text-[#005596] tabular-nums whitespace-nowrap">{{printf "%.2f" .MinutosEstandar}}</td>
+        <td class="px-3 py-2 text-right text-slate-600 tabular-nums whitespace-nowrap">{{printf "%.3f" .KG}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+
+<div class="px-4 py-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 bg-white">
+  <div class="tabular-nums">
+    {{if gt .PageData.Total 0}}
+    Mostrando <span class="font-semibold text-slate-800">{{.PageData.StartRow}}–{{.PageData.EndRow}}</span> de <span class="font-semibold text-slate-800">{{.PageData.Total}}</span> registros (50 por página)
+    {{else}}
+    0 registros
+    {{end}}
+  </div>
+  <div class="flex items-center gap-2">
+    <button type="button"
+            {{if .HasPrev}}onclick="goConfPage({{.PrevPage}})"{{else}}disabled{{end}}
+            class="dg-btn !h-7 !px-2.5 {{if not .HasPrev}}opacity-40 cursor-not-allowed{{end}}">
+      ◂ Anterior
+    </button>
+    <span class="tabular-nums font-semibold text-slate-700">Página {{.PageData.Page}} de {{.PageData.TotalPages}}</span>
+    <button type="button"
+            {{if .HasNext}}onclick="goConfPage({{.NextPage}})"{{else}}disabled{{end}}
+            class="dg-btn !h-7 !px-2.5 {{if not .HasNext}}opacity-40 cursor-not-allowed{{end}}">
+      Siguiente ▸
+    </button>
+  </div>
+</div>
+{{end}}

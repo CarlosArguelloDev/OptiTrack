@@ -711,3 +711,98 @@ func TestEliminarOperadorConservaPaseListaYMaquinas(t *testing.T) {
 		t.Fatalf("snapshot perdido tras eliminar operador: %+v", asigs[0])
 	}
 }
+
+func TestConfirmacionesExplorerPaginationAndRBAC(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+
+	repo := repository.New(conn)
+	ctx := t.Context()
+
+	if err := repo.CreateOperador(ctx, models.Operador{
+		NumeroEmpleado: "32600901", Nombre: "MARIA FILTRO", PorcentajeExpertise: 100,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 1; i <= 55; i++ {
+		proc := "Confection"
+		wc := "UKG05"
+		turno := "1er"
+		hora := "08:15:00"
+		bloque := "08:00-09:00"
+		if i > 50 {
+			proc = "Vulcanized"
+			wc = "UVG05"
+			turno = "2do"
+			hora = "16:20:00"
+			bloque = "16:00-17:00"
+		}
+		if err := repo.InsertConfirmacionSAP(ctx, models.ConfirmacionSAP{
+			ConfNo:          "C_" + strconv.Itoa(i),
+			Counter:         1,
+			Fecha:           "2026-12-10",
+			Turno:           turno,
+			HoraLocal:       hora,
+			BloqueHorario:   bloque,
+			Proceso:         proc,
+			WorkCtr:         wc,
+			Descripcion:     "BANDA TEST",
+			OperadorNumero:  "32600901",
+			PzOK:            10,
+			Brands:          1,
+			MinutosEstandar: 20,
+			KG:              5,
+		}); err != nil {
+			t.Fatalf("InsertConfirmacionSAP(%d): %v", i, err)
+		}
+	}
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatalf("NewDashboardHandler: %v", err)
+	}
+	authH := NewAuthHandler(repo, dash.Templates())
+	guarded := authH.RequireRoles("jefe_produccion", "admin")(http.HandlerFunc(dash.ServeConfirmaciones))
+
+	// 1. Página 1 (50 de 55) y Página 2 (5 de 55) con rol admin
+	adminUser := &models.Usuario{ID: 1, Username: "admin", Nombre: "Admin", Rol: "admin", Activo: true}
+	for _, tc := range []struct {
+		url      string
+		expected string
+	}{
+		{"/confirmaciones?fecha_inicio=2026-12-10&fecha_fin=2026-12-10&page=1", "1–50"},
+		{"/confirmaciones?fecha_inicio=2026-12-10&fecha_fin=2026-12-10&page=2", "51–55"},
+		{"/confirmaciones?fecha_inicio=2026-12-10&fecha_fin=2026-12-10&proceso=Vulcanized&q=UVG05", "C_55"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.url, nil)
+		req = req.WithContext(WithUser(req.Context(), adminUser))
+		rec := httptest.NewRecorder()
+		guarded.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), tc.expected) {
+			t.Fatalf("GET %s esperaba %q, code=%d", tc.url, tc.expected, rec.Code)
+		}
+	}
+
+	// 2. RBAC: sin login -> redirect 303; lider -> 403
+	reqAnon := httptest.NewRequest(http.MethodGet, "/confirmaciones", nil)
+	recAnon := httptest.NewRecorder()
+	guarded.ServeHTTP(recAnon, reqAnon)
+	if recAnon.Code != http.StatusSeeOther {
+		t.Fatalf("anónimo en /confirmaciones esperaba 303, got %d", recAnon.Code)
+	}
+
+	reqLider := httptest.NewRequest(http.MethodGet, "/confirmaciones", nil)
+	reqLider = reqLider.WithContext(WithUser(reqLider.Context(), &models.Usuario{ID: 2, Username: "lider", Nombre: "Líder", Rol: "lider", Activo: true}))
+	recLider := httptest.NewRecorder()
+	guarded.ServeHTTP(recLider, reqLider)
+	if recLider.Code != http.StatusForbidden && recLider.Code != http.StatusSeeOther {
+		t.Fatalf("lider en /confirmaciones esperaba 403 o 303, got %d", recLider.Code)
+	}
+}

@@ -77,6 +77,10 @@
      class="btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors whitespace-nowrap {{if eq .Tab "partes"}}bg-[#005596] text-white shadow-xs{{else}}text-slate-600 hover:text-slate-900 hover:bg-white/70{{end}}">
     <span>Partes / Brands</span>
   </a>
+  <a href="/confirmaciones"
+     class="btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors whitespace-nowrap {{if eq .Tab "confirmaciones"}}bg-[#005596] text-white shadow-xs{{else}}text-slate-600 hover:text-slate-900 hover:bg-white/70{{end}}">
+    <span>Confirmaciones</span>
+  </a>
   {{end}}
 
   {{if eq .Rol "admin"}}
@@ -136,7 +140,7 @@
       <span>Paros</span>
     </a>
     <button type="button" onclick="document.getElementById('mobile-more-sheet').classList.toggle('hidden')"
-            class="flex flex-col items-center justify-center gap-1 px-2 py-1 cursor-pointer {{if or (eq .Tab "operadores") (eq .Tab "maquinas") (eq .Tab "partes") (eq .Tab "usuarios")}}text-[#005596]{{else}}text-slate-500{{end}}">
+            class="flex flex-col items-center justify-center gap-1 px-2 py-1 cursor-pointer {{if or (eq .Tab "operadores") (eq .Tab "maquinas") (eq .Tab "partes") (eq .Tab "confirmaciones") (eq .Tab "usuarios")}}text-[#005596]{{else}}text-slate-500{{end}}">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
       </svg>
@@ -172,6 +176,12 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
         </svg>
         <span>Partes / Brands</span>
+      </a>
+      <a href="/confirmaciones" class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 {{if eq .Tab "confirmaciones"}}bg-[#EBF3FA] text-[#005596] border-[#005596]/30{{else}}text-slate-700{{end}}">
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25" />
+        </svg>
+        <span>Confirmaciones</span>
       </a>
       {{end}}
       <a href="/paros/qrs" hx-boost="false" class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-slate-700">

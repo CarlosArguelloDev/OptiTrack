@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirmaciones SAP — OPTA OEE · Optibelt</title>
+  {{template "head_styles.html" .}}
+</head>
+<body class="h-full">
+  <div class="min-h-full flex flex-col">
+    {{template "header.html" (navCtx "confirmaciones" .CurrentUser)}}
+
+    <main class="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-6 pb-24 md:pb-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 enter-fade">
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Confirmaciones SAP</h1>
+          <p class="text-xs text-slate-500">Consulta paginada (50 por página) de registros sincronizados desde SAP para Confection y Vulcanized.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="htmx-indicator text-xs font-semibold text-[#005596]">Actualizando…</span>
+        </div>
+      </div>
+
+      <div class="dg-card enter-fade">
+        <form id="filtros-conf"
+              hx-get="/confirmaciones"
+              hx-target="#tabla-confirmaciones"
+              hx-swap="innerHTML"
+              hx-push-url="true"
+              hx-trigger="change, input from:#conf-search delay:250ms, search from:#conf-search">
+          <input type="hidden" name="page" id="conf-page" value="1" />
+
+          <div class="px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5 bg-white">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input id="conf-search" type="search" name="q" value="{{.Filtro.Query}}"
+                       oninput="document.getElementById('conf-page').value='1'"
+                       placeholder="Nómina, nombre, orden, Work Ctr, material..."
+                       class="h-8 w-64 sm:w-72 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs focus:border-[#005596] focus:outline-none" />
+              </div>
+
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <span>Desde</span>
+                <input type="date" name="fecha_inicio" value="{{.Filtro.FechaInicio}}"
+                       onchange="document.getElementById('conf-page').value='1'"
+                       class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-[#005596] focus:outline-none" />
+              </label>
+
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <span>Hasta</span>
+                <input type="date" name="fecha_fin" value="{{.Filtro.FechaFin}}"
+                       onchange="document.getElementById('conf-page').value='1'"
+                       class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-[#005596] focus:outline-none" />
+              </label>
+
+              <select name="turno" onchange="document.getElementById('conf-page').value='1'"
+                      class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+                <option value="">Turno: Todos</option>
+                <option value="1er" {{if eq .Filtro.Turno "1er"}}selected{{end}}>1er Turno (06–15)</option>
+                <option value="2do" {{if eq .Filtro.Turno "2do"}}selected{{end}}>2do Turno (15–00)</option>
+                <option value="3er" {{if eq .Filtro.Turno "3er"}}selected{{end}}>3er Turno (00–06)</option>
+              </select>
+
+              <select name="proceso" onchange="document.getElementById('conf-page').value='1'"
+                      class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+                <option value="">Proceso: Todos</option>
+                <option value="Confection" {{if eq .Filtro.Proceso "Confection"}}selected{{end}}>Confection</option>
+                <option value="Vulcanized" {{if eq .Filtro.Proceso "Vulcanized"}}selected{{end}}>Vulcanized</option>
+              </select>
+
+              <select name="bloque" onchange="document.getElementById('conf-page').value='1'"
+                      class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-[#005596] focus:outline-none">
+                <option value="">Bloque: Todos</option>
+                {{range .Bloques}}
+                <option value="{{.}}" {{if eq $.Filtro.Bloque .}}selected{{end}}>{{.}}</option>
+                {{end}}
+              </select>
+            </div>
+
+            <button type="button" onclick="limpiarFiltrosConf()"
+                    class="btn-press h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:border-[#005596] hover:text-[#005596] cursor-pointer">
+              Limpiar filtros
+            </button>
+          </div>
+        </form>
+
+        <div id="tabla-confirmaciones">
+          {{template "tabla_confirmaciones.html" .}}
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function goConfPage(p) {
+      const pageInp = document.getElementById('conf-page');
+      const form = document.getElementById('filtros-conf');
+      if (!pageInp || !form) return;
+      pageInp.value = String(p);
+      htmx.trigger(form, 'change');
+    }
+    function limpiarFiltrosConf() {
+      const form = document.getElementById('filtros-conf');
+      if (!form) return;
+      form.querySelectorAll('input[type="search"], input[type="date"], select').forEach(el => {
+        el.value = '';
+      });
+      document.getElementById('conf-page').value = '1';
+      htmx.trigger(form, 'change');
+    }
+  </script>
+  {{template "mobile_nav.html" (navCtx "confirmaciones" .CurrentUser)}}
+</body>
+</html>

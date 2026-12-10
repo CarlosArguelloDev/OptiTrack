@@ -88,6 +88,7 @@ func main() {
 
 	// Jefe de Producción y Admin (Tablero OEE, Partes / Brands y registros)
 	mux.Handle("GET /", jefeOrAdmin(dash.ServeDashboard))
+	mux.Handle("GET /confirmaciones", jefeOrAdmin(dash.ServeConfirmaciones))
 	mux.Handle("GET /simulador", jefeOrAdmin(dash.ServeSimulador))
 	mux.Handle("POST /simulador/iniciar", jefeOrAdmin(dash.SimuladorIniciar))
 	mux.Handle("POST /simulador/hora", jefeOrAdmin(dash.SimuladorAgregarHora))

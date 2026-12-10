@@ -128,12 +128,54 @@ def sync_git_repo(repo_dir: str, token: str) -> str:
     return run_git(["rev-parse", "HEAD"], cwd=str(rp))
 
 
-def parse_html_confirmations(html_path: Path, target_date: str, target_block: str, all_day: bool):
+def load_present_operators(db_path: str):
+    """Carga operadores marcados como presente por (fecha, turno) para tolerancia de cierre."""
+    present = defaultdict(set)
+    if not Path(db_path).is_file():
+        return present
+    conn = sqlite3.connect(db_path, timeout=20)
+    try:
+        rows = conn.execute(
+            """
+            SELECT a.fecha, a.turno, COALESCE(NULLIF(o.numero_empleado, ''), a.operador_numero)
+            FROM asignaciones_turno a
+            LEFT JOIN operadores o ON o.id = a.operador_id
+            WHERE a.asistencia = 'presente';
+            """
+        ).fetchall()
+        for fecha, turno, num in rows:
+            num_s = (num or "").strip()
+            if num_s:
+                present[(fecha, turno)].add(num_s)
+    finally:
+        conn.close()
+    return present
+
+
+def apply_grace_period(orig_fecha: str, orig_hh: int, pers: str, present_ops):
+    """Aplica 60 min de tolerancia al cierre de turno si el operador no pasó lista en el turno entrante."""
+    turno = turno_from_hour(orig_hh)
+    bloque = f"{orig_hh:02d}:00-{(orig_hh + 1) % 24:02d}:00"
+    if orig_hh == 15:
+        if pers not in present_ops[(orig_fecha, "2do")] and pers in present_ops[(orig_fecha, "1er")]:
+            return orig_fecha, "1er", "14:00-15:00", True
+    elif orig_hh == 0:
+        prev_fecha = (datetime.strptime(orig_fecha, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        if pers not in present_ops[(orig_fecha, "3er")] and pers in present_ops[(prev_fecha, "2do")]:
+            return prev_fecha, "2do", "23:00-00:00", True
+    elif orig_hh == 6:
+        if pers not in present_ops[(orig_fecha, "1er")] and pers in present_ops[(orig_fecha, "3er")]:
+            return orig_fecha, "3er", "05:00-06:00", True
+    return orig_fecha, turno, bloque, False
+
+
+def parse_html_confirmations(html_path: Path, target_date: str, target_hh: int, all_day: bool, present_ops):
     parser = TableParser()
     parser.feed(html_path.read_text(encoding="utf-8", errors="replace"))
 
     rows_out = []
     order_seq = defaultdict(int)
+    reassigned = 0
     for r in parser.rows:
         if len(r) < 15 or not r[0].isdigit():
             continue
@@ -146,20 +188,22 @@ def parse_html_confirmations(html_path: Path, target_date: str, target_block: st
         if len(parts) != 3:
             continue
         dd, mm, yyyy = parts
-        fecha = f"{yyyy}-{mm}-{dd}"
-        if fecha != target_date:
+        orig_fecha = f"{yyyy}-{mm}-{dd}"
+        if orig_fecha != target_date:
             continue
 
         hora_local = r[5].strip()
         if ":" not in hora_local:
             continue
-        hh = int(hora_local.split(":")[0])
-        bloque = f"{hh:02d}:00-{(hh + 1) % 24:02d}:00"
-        if not all_day and bloque != target_block:
+        orig_hh = int(hora_local.split(":")[0])
+        if not all_day and orig_hh != target_hh:
             continue
 
-        turno = turno_from_hour(hh)
         pers = r[6].strip()
+        fecha, turno, bloque, was_reassigned = apply_grace_period(orig_fecha, orig_hh, pers, present_ops)
+        if was_reassigned:
+            reassigned += 1
+
         pz_ok = int(round(parse_sap_num(r[7])))
         min_est = parse_sap_num(r[9])
         if min_est <= 0:
@@ -168,11 +212,11 @@ def parse_html_confirmations(html_path: Path, target_date: str, target_block: st
         if r[14].strip().upper() == "G":
             kg /= 1000.0
 
-        order_seq[(hh, order)] += 1
+        order_seq[(orig_hh, order)] += 1
         yymmdd = yyyy[2:] + mm + dd
         rows_out.append({
-            "conf_no": f"J{yymmdd}_{hh:02d}_{order}",
-            "counter": order_seq[(hh, order)],
+            "conf_no": f"J{yymmdd}_{orig_hh:02d}_{order}",
+            "counter": order_seq[(orig_hh, order)],
             "fecha": fecha,
             "turno": turno,
             "hora_local": hora_local,
@@ -188,19 +232,20 @@ def parse_html_confirmations(html_path: Path, target_date: str, target_block: st
             "minutos_estandar": round(min_est, 4),
             "kg": round(kg, 4),
         })
-    return rows_out
+    return rows_out, reassigned
 
 
-def write_to_db(db_path: str, rows, target_date: str, target_turno: str, target_block: str, all_day: bool):
+def write_to_db(db_path: str, rows, target_date: str, target_hh: int, all_day: bool):
+    yymmdd = target_date[2:4] + target_date[5:7] + target_date[8:10]
     conn = sqlite3.connect(db_path, timeout=20)
     try:
         conn.execute("BEGIN IMMEDIATE;")
         if all_day:
-            conn.execute("DELETE FROM confirmaciones_sap WHERE fecha = ?;", (target_date,))
+            conn.execute("DELETE FROM confirmaciones_sap WHERE conf_no LIKE ? OR fecha = ?;", (f"J{yymmdd}_%", target_date))
         else:
             conn.execute(
-                "DELETE FROM confirmaciones_sap WHERE fecha = ? AND turno = ? AND bloque_horario = ?;",
-                (target_date, target_turno, target_block),
+                "DELETE FROM confirmaciones_sap WHERE conf_no LIKE ?;",
+                (f"J{yymmdd}_{target_hh:02d}_%",),
             )
         for c in rows:
             conn.execute(
@@ -260,15 +305,16 @@ def main() -> int:
         print(f"[ERROR] No existe {html_path}", file=sys.stderr)
         return 1
 
-    rows = parse_html_confirmations(html_path, target_date, target_block, args.all_day)
+    present_ops = load_present_operators(args.db)
+    rows, reassigned = parse_html_confirmations(html_path, target_date, hh, args.all_day, present_ops)
     if not rows:
         print(f"[WARN] Sin confirmaciones Confection/Vulcanized para {target_date} {target_block}; BD sin cambios.")
         return 0
 
-    write_to_db(args.db, rows, target_date, target_turno, target_block, args.all_day)
+    write_to_db(args.db, rows, target_date, hh, args.all_day)
     conf_n = sum(1 for r in rows if r["proceso"] == "Confection")
     vulk_n = sum(1 for r in rows if r["proceso"] == "Vulcanized")
-    print(f"[OK] Insertadas {len(rows)} confirmaciones (Confection={conf_n}, Vulcanized={vulk_n}) en {args.db}.")
+    print(f"[OK] Insertadas {len(rows)} confirmaciones (Confection={conf_n}, Vulcanized={vulk_n}, reassigned={reassigned}) en {args.db}.")
 
     state_p.parent.mkdir(parents=True, exist_ok=True)
     state_p.write_text(
