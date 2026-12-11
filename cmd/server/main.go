@@ -63,6 +63,8 @@ func main() {
 	// Flujo público para Operador (sin login): QR de máquina y reportar paro
 	mux.HandleFunc("GET /paros/maquina/{id}", paros.ServeParoMaquina)
 	mux.HandleFunc("POST /paros/{id}/operador", paros.ActualizarParoOperador)
+	// API local (loopback / Admin-Jefe) para pantallas TV OptiCast
+	mux.HandleFunc("GET /api/tv/estado-maquinas", dash.ServeTVEstadoJSON)
 
 	// Mantenimiento, Team Leader, Jefe de Producción y Admin
 	mux.Handle("GET /paros", manttoOrAbove(paros.ServeParos))

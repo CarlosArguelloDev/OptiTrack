@@ -2,10 +2,12 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io/fs"
 	"math"
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
@@ -1267,4 +1269,114 @@ func esTurnoEnCurso(fecha, turno string, now time.Time) bool {
 	shiftStart := time.Date(d.Year(), d.Month(), d.Day(), startHour, 0, 0, 0, time.Local)
 	shiftEnd := shiftStart.Add(durHours * time.Hour)
 	return !now.Before(shiftStart) && now.Before(shiftEnd)
+}
+
+type tvMaquinaRow struct {
+	MaquinaNombre    string  `json:"maquina_nombre"`
+	Proceso          string  `json:"proceso"`
+	EficienciaPct    float64 `json:"eficiencia_pct"`
+	EficienciaBarPct int     `json:"eficiencia_bar_pct"`
+	OEEPct           float64 `json:"oee_pct"`
+	OEEBarPct        int     `json:"oee_bar_pct"`
+	TotalPzOK        int     `json:"total_pz_ok"`
+	TotalBrands      float64 `json:"total_brands"`
+	Semaforo         string  `json:"semaforo"`
+}
+
+type tvProcesoResumen struct {
+	Proceso       string  `json:"proceso"`
+	Lineas        int     `json:"lineas"`
+	Presentes     int     `json:"presentes"`
+	TotalPzOK     int     `json:"total_pz_ok"`
+	TotalBrands   float64 `json:"total_brands"`
+	EficienciaPct float64 `json:"eficiencia_pct"`
+	OEEPct        float64 `json:"oee_pct"`
+}
+
+type tvEstadoPayload struct {
+	Fecha      string           `json:"fecha"`
+	Turno      string           `json:"turno"`
+	GeneradoEn string           `json:"generado_en"`
+	Confection tvProcesoResumen `json:"confection"`
+	Vulcanized tvProcesoResumen `json:"vulcanized"`
+	Maquinas   []tvMaquinaRow   `json:"maquinas"`
+}
+
+func isLoopbackRemote(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(remoteAddr))
+	if err != nil {
+		host = strings.TrimSpace(remoteAddr)
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// ServeTVEstadoJSON expone el estado de máquinas sin datos sensibles (sin operador, minutos, scrap ni estado)
+// para el generador local de carrusel OptiCast (loopback) o Admin/Jefe de Producción autenticado.
+func (h *DashboardHandler) ServeTVEstadoJSON(w http.ResponseWriter, r *http.Request) {
+	u := CurrentUser(r)
+	isAuth := u != nil && (u.Rol == "admin" || u.Rol == "jefe_produccion")
+	if !isLoopbackRemote(r.RemoteAddr) && !isAuth {
+		http.Error(w, "Acceso restringido", http.StatusForbidden)
+		return
+	}
+
+	now := time.Now()
+	fecha := strings.TrimSpace(r.URL.Query().Get("fecha"))
+	if fecha == "" {
+		fecha = now.Format("2006-01-02")
+	}
+	turno := strings.TrimSpace(r.URL.Query().Get("turno"))
+	if turno != "1er" && turno != "2do" && turno != "3er" {
+		turno = turnoActual(now)
+	}
+
+	data, err := h.buildDashboardData(r.Context(), filtroDashboard{
+		Fecha:        fecha,
+		Turno:        turno,
+		Granularidad: "60m",
+	}, "")
+	if err != nil {
+		http.Error(w, "Error consultando estado de máquinas: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	maqs := make([]tvMaquinaRow, 0, len(data.MaquinasEstado))
+	for _, m := range data.MaquinasEstado {
+		maqs = append(maqs, tvMaquinaRow{
+			MaquinaNombre:    m.MaquinaNombre,
+			Proceso:          m.Proceso,
+			EficienciaPct:    m.EficienciaPct,
+			EficienciaBarPct: m.EficienciaBarPct,
+			OEEPct:           m.OEEPct,
+			OEEBarPct:        m.OEEBarPct,
+			TotalPzOK:        m.TotalPzOK,
+			TotalBrands:      m.TotalBrands,
+			Semaforo:         m.Semaforo,
+		})
+	}
+
+	toTVResumen := func(p models.ProcesoResumen) tvProcesoResumen {
+		return tvProcesoResumen{
+			Proceso:       p.Proceso,
+			Lineas:        p.Lineas,
+			Presentes:     p.Presentes,
+			TotalPzOK:     p.TotalPzOK,
+			TotalBrands:   p.TotalBrands,
+			EficienciaPct: p.EficienciaPct,
+			OEEPct:        p.OEEPct,
+		}
+	}
+
+	payload := tvEstadoPayload{
+		Fecha:      data.Fecha,
+		Turno:      data.Turno,
+		GeneradoEn: now.Format("15:04"),
+		Confection: toTVResumen(data.Confection),
+		Vulcanized: toTVResumen(data.Vulcanized),
+		Maquinas:   maqs,
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(payload)
 }

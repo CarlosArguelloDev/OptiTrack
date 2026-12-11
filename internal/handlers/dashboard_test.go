@@ -806,3 +806,47 @@ func TestConfirmacionesExplorerPaginationAndRBAC(t *testing.T) {
 		t.Fatalf("lider en /confirmaciones esperaba 403 o 303, got %d", recLider.Code)
 	}
 }
+
+func TestServeTVEstadoJSONLoopbackAndAuth(t *testing.T) {
+	conn, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer conn.Close()
+	if err := database.Migrate(conn); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	repo := repository.New(conn)
+	ctx := t.Context()
+
+	_ = repo.CreateOperador(ctx, models.Operador{NumeroEmpleado: "32609911", Nombre: "PRIVADO TEST", PorcentajeExpertise: 100})
+	_ = repo.CreateMaquina(ctx, models.Maquina{Nombre: "CK TV-01", Proceso: "Confection"})
+	_ = repo.SyncPaseListaOperador(ctx, "2026-12-11", "1er", "", "presente", "", 1, []int64{1})
+
+	dash, err := NewDashboardHandler(repo, web.TemplatesFS)
+	if err != nil {
+		t.Fatalf("NewDashboardHandler: %v", err)
+	}
+
+	// 1. Petición externa sin login -> 403
+	reqExt := httptest.NewRequest(http.MethodGet, "/api/tv/estado-maquinas?fecha=2026-12-11&turno=1er", nil)
+	reqExt.RemoteAddr = "192.168.16.99:55123"
+	recExt := httptest.NewRecorder()
+	dash.ServeTVEstadoJSON(recExt, reqExt)
+	if recExt.Code != http.StatusForbidden {
+		t.Fatalf("esperado 403 para IP no loopback sin sesión, got %d", recExt.Code)
+	}
+
+	// 2. Petición loopback -> 200 JSON sin operador_nombre, minutos ni scrap
+	reqLoop := httptest.NewRequest(http.MethodGet, "/api/tv/estado-maquinas?fecha=2026-12-11&turno=1er", nil)
+	reqLoop.RemoteAddr = "127.0.0.1:55123"
+	recLoop := httptest.NewRecorder()
+	dash.ServeTVEstadoJSON(recLoop, reqLoop)
+	body := recLoop.Body.String()
+	if recLoop.Code != http.StatusOK || !strings.Contains(body, "CK TV-01") {
+		t.Fatalf("esperado 200 con CK TV-01 en loopback, got %d body=%s", recLoop.Code, body)
+	}
+	if strings.Contains(body, "PRIVADO TEST") || strings.Contains(body, "minutos_trabajados") || strings.Contains(body, "total_scrap") {
+		t.Fatalf("la respuesta TV no debe exponer operador, minutos ni scrap: %s", body)
+	}
+}
