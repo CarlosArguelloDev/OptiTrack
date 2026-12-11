@@ -171,32 +171,8 @@ def render_slide(payload: dict, rows: list, page_num: int, total_pages: int, log
     d.rounded_rectangle([W - 280, 30, W - 48, 88], radius=29, fill=OPTIBELT_BLUE_TINT, outline=OPTIBELT_BLUE, width=2)
     draw_centered_text(d, (W - 280, 30, W - 48, 88), pill_txt, find_font(26, bold=True), OPTIBELT_BLUE)
 
-    # 2. Resumen 50/50 Confection & Vulcanized
-    conf = payload.get("confection", {})
-    vulk = payload.get("vulcanized", {})
-    cards = [
-        (48, 138, 944, 232, "Confection", INDIGO, INDIGO_TINT, conf),
-        (976, 138, W - 48, 232, "Vulcanized", ORANGE, ORANGE_TINT, vulk),
-    ]
-    for x1, y1, x2, y2, name, accent, tint, data in cards:
-        d.rounded_rectangle([x1, y1, x2, y2], radius=16, fill=WHITE, outline=SLATE_200, width=2)
-        d.rounded_rectangle([x1, y1, x1 + 12, y2], radius=6, fill=accent)
-        d.text((x1 + 30, y1 + 16), name, font=find_font(26, bold=True), fill=SLATE_900)
-        d.text(
-            (x1 + 30, y1 + 52),
-            f"{int(data.get('lineas', 0))} líneas  ·  {int(data.get('total_pz_ok', 0))} pz OK",
-            font=find_font(20),
-            fill=SLATE_500,
-        )
-        ef_txt = f"Eficiencia {float(data.get('eficiencia_pct', 0.0)):.1f}%"
-        oee_txt = f"OEE {float(data.get('oee_pct', 0.0)):.1f}%"
-        d.rounded_rectangle([x2 - 470, y1 + 22, x2 - 240, y2 - 22], radius=24, fill=tint)
-        draw_centered_text(d, (x2 - 470, y1 + 22, x2 - 240, y2 - 22), ef_txt, find_font(22, bold=True), accent)
-        d.rounded_rectangle([x2 - 224, y1 + 22, x2 - 24, y2 - 22], radius=24, fill=SLATE_100)
-        draw_centered_text(d, (x2 - 224, y1 + 22, x2 - 24, y2 - 22), oee_txt, find_font(22, bold=True), SLATE_700)
-
-    # 3. Tabla de máquinas (5 columnas: Máquina | Proceso | Eficiencia | OEE | Producción)
-    tx1, ty1, tx2, ty2 = 48, 252, W - 48, H - 36
+    # 2. Tabla de máquinas (5 columnas: Máquina | Proceso | Eficiencia | OEE | Producción)
+    tx1, ty1, tx2, ty2 = 48, 144, W - 48, H - 36
     d.rounded_rectangle([tx1, ty1, tx2, ty2], radius=18, fill=WHITE, outline=SLATE_200, width=2)
 
     # Column boundaries
